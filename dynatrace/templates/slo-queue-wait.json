@@ -1,6 +1,6 @@
 {
   "name": "{{ .service }} · queue wait < {{ .max_wait_s }} s",
-  "description": "Share of minutes where the estimated wait in queue {{ .queue }} is under {{ .max_wait_s }} s. Estimated wait = messages ready / acks per second (Little's law, standard/06): brokers rarely expose the oldest message age. A minute with a backlog and zero acks is bad; a minute without samples is no data. Owner: {{ .team }}.",
+  "description": "Share of minutes where the estimated wait in {{ .queue }} (ready / ack rate, Little's law) is under {{ .max_wait_s }} s. Owner: {{ .team }}.",
   "customSli": {
     "indicator": "timeseries { ready = avg({{ .ready_metric }}, filter: {{ .ready_filter }}), acked = sum({{ .acked_metric }}) }, interval:1m, filter: {{ .queue_dim }} == \"{{ .queue }}\"\n| fieldsAdd wait_s = if(ready[] == 0, 0, else: if(acked[] > 0, ready[] / (acked[] / 60), else: if(acked[] == 0, 999999)))\n| fieldsAdd sli = if(wait_s[] < {{ .max_wait_s }}, 100, else: if(wait_s[] >= {{ .max_wait_s }}, 0))"
   },

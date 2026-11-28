@@ -10,7 +10,7 @@ configs:
       team: payments
       runbook: https://wiki.example/runbooks/orders-worker
       ready_metric: rabbitmq.message.current
-      ready_filter: state == \"ready\"
+      ready_filter: state == "ready"
       acked_metric: rabbitmq.message.acknowledged
       consumers_metric: rabbitmq.consumer.count
       queue_dim: rabbitmq.queue.name
@@ -30,7 +30,7 @@ configs:
       team: payments
       runbook: https://wiki.example/runbooks/orders-worker
       ready_metric: rabbitmq.message.current
-      ready_filter: state == \"ready\"
+      ready_filter: state == "ready"
       acked_metric: rabbitmq.message.acknowledged
       consumers_metric: rabbitmq.consumer.count
       queue_dim: rabbitmq.queue.name
@@ -49,7 +49,7 @@ configs:
       team: payments
       runbook: https://wiki.example/runbooks/orders-worker
       ready_metric: rabbitmq.message.current
-      ready_filter: state == \"ready\"
+      ready_filter: state == "ready"
       acked_metric: rabbitmq.message.acknowledged
       consumers_metric: rabbitmq.consumer.count
       queue_dim: rabbitmq.queue.name
@@ -69,7 +69,7 @@ configs:
       team: payments
       runbook: https://wiki.example/runbooks/orders-worker
       ready_metric: rabbitmq.message.current
-      ready_filter: state == \"ready\"
+      ready_filter: state == "ready"
       acked_metric: rabbitmq.message.acknowledged
       consumers_metric: rabbitmq.consumer.count
       queue_dim: rabbitmq.queue.name

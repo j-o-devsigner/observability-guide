@@ -20,7 +20,7 @@ def render(text, params):
     def sub(m):
         if m.group(1) not in params:
             raise KeyError(m.group(1))
-        return str(params[m.group(1)])
+        return json.dumps(str(params[m.group(1)]))[1:-1]   # like Monaco: values are JSON-escaped when rendered
     return ESCAPE.sub(lambda m: m.group(1), PARAM.sub(sub, text))
 
 

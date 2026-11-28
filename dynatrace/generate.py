@@ -42,8 +42,9 @@ BATCH_SUCCESS_METRIC = "app.job.last_success_timestamp"     # gauge (unix second
 
 
 def q(text):
-    """Escape a DQL fragment for use inside a JSON string value."""
-    return str(text).replace("\\", "\\\\").replace('"', '\\"')
+    """Pass DQL fragments RAW: Monaco JSON-escapes parameter values itself when it renders a template.
+    (Escaping here too sent `\\"` to DQL: 400 "`\\` isn't allowed here", found on the first deploy.)"""
+    return str(text)
 
 
 def cfg(cid, ctype, name, template, **params):

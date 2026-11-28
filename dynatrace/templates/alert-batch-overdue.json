@@ -32,6 +32,9 @@
       }
     ]
   },
+  "executionSettings": {
+    "queryOffset": 2
+  },
   "eventTemplate": {
     "properties": [
       {

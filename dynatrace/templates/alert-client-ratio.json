@@ -14,6 +14,9 @@
       { "key": "dealertingSamples", "value": "3" }
     ]
   },
+  "executionSettings": {
+    "queryOffset": 2
+  },
   "eventTemplate": {
     "properties": [
       { "key": "event.type", "value": "ERROR_EVENT" },

@@ -25,8 +25,8 @@ configs:
       team: platform-data
       runbook: https://wiki.example/runbooks/orders-db
       used_metric: db.client.connection.count
-      used_filter: db.client.connection.state == \"used\"
+      used_filter: db.client.connection.state == "used"
       limit_metric: db.client.connection.max
-      scope_filter: contains(db.client.connection.pool.name, \"Host=orders-db.data.svc\")
+      scope_filter: contains(db.client.connection.pool.name, "Host=orders-db.data.svc")
       resource: db-connections
       threshold: 80

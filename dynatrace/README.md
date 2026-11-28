@@ -75,6 +75,16 @@ Credentials (CI secrets): `DT_ENV_URL`, `DT_API_TOKEN` (settings), `DT_OAUTH_CLI
 | `generate.py` on the four example services | 11 service configs + 3 team workflows + 6 platform alerts |
 | `check.py` (parameters, rendered JSON, unique IDs) | ✅ 21 configs valid |
 | Every query against a real tenant (otel-dynatrace-baseline lab, `check_dql.py`) | ✅ api, queue-consumer, platform-service, platform alerts and dashboard queries return data |
+| `monaco deploy` to a real tenant (Monaco 2.31, platform token) | ✅ 21 configs: 8 SLOs, 12 custom alerts, 1 shared dashboard (2026-11-28) |
+
+Lessons from the first real deploy (all fixed in the templates):
+
+| Error | Fix |
+|---|---|
+| `executionSettings: Must not be null` on every custom alert | Templates carry `"executionSettings": {"queryOffset": 2}`; `queryOffset` must be 1–60 minutes (wait for late data) |
+| SLO `description` "size must be between 1 and 250" | Short descriptions; the reasoning lives in the guide, not in the object |
+| DQL `` `\` isn't allowed here `` | Monaco **JSON-escapes parameter values itself**: pass DQL fragments raw (no extra escaping in the generator); `check.py` renders the same way |
+| Monaco: missing scope `app-engine:apps:run` (403) | A QuickStart/ingest token can't deploy; scopes are listed in the lab's `manifest.yaml` |
 | `monaco deploy --dry-run` | Run it in your CI against your tenant |
 
 ## Sources
