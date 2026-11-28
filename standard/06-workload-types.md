@@ -35,6 +35,7 @@
 | Arrival rate | Producer spans / `messaging.client.sent.messages`, broker metrics | Demand |
 | Processing rate | `messaging.client.consumed.messages`, `messaging.process.duration` (OTel semconv, development) | Supply |
 | **Oldest message age** / end-to-end delay | Broker metric (e.g. SQS age of oldest message), or now − produce timestamp on the consumer span | **The SLI** |
+| **Estimated wait** (when the broker has no age metric, e.g. RabbitMQ) | Little's law: messages ready ÷ acks per second. A minute with a backlog and **zero** acks counts as bad (stuck consumer); a minute without samples is no data | SLI fallback; the Monaco template `slo-queue-wait` uses it |
 | Backlog / lag | Broker or kafka-exporter (`kafka_consumergroup_lag`), **per partition** | Cause; capacity planning |
 | Processing errors and retries | Consumer spans with `error.type`, retry counter | Poison messages, flaky dependencies |
 | Dead-letter queue | DLQ depth / messages added | Every DLQ message is a failed promise → **count alert** |
@@ -91,7 +92,7 @@ Propagate trace context in message headers. The consumer span **links** to the p
 
 | Signal | How |
 |---|---|
-| Last success time | Job pushes `job_last_success_timestamp_seconds` at the end (Pushgateway for **service-level** jobs; node-exporter textfile collector for machine-level jobs) |
+| Last success time | **OTel / Dynatrace:** the job sets a gauge `app.job.last_success_timestamp` (unix seconds) at the end of every successful run, through its OTel SDK `Meter` (the Monaco template `alert-batch-overdue` reads it). Open-source variant: `job_last_success_timestamp_seconds` via Pushgateway / textfile collector |
 | Kubernetes Jobs | kube-state-metrics: `kube_job_status_failed`, `kube_job_status_succeeded`, `kube_cronjob_status_last_successful_time` |
 | Duration | `job_duration_seconds` pushed at the end, or Job start/completion times |
 

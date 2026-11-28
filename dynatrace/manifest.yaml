@@ -5,6 +5,8 @@ manifestVersion: 1.0
 projects:
   - name: shared                 # one L1 dashboard with a $service variable, deployed once
     path: shared
+  - name: platform               # OTel collector self-monitoring alerts, once per cluster (standard/16)
+    path: platform
   - name: teams                  # one routing workflow per team (generated)
     type: grouping
     path: projects/teams

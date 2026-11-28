@@ -51,9 +51,11 @@ Templates that apply all of these: [collector/gateway.yaml](../collector/) ([16]
 
 | Rule | Detail | Source |
 |---|---|---|
-| Delta temporality | `cumulative_to_delta` in one gateway hop; each series must reach the same gateway replica | Dynatrace docs ✅ |
+| Delta temporality | SDKs send delta (`OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta`); collectors convert with `cumulative_to_delta` **where the series is born** (agent, cluster collector), so gateways stay stateless. Up/down counters stay cumulative (correct) | Dynatrace docs ✅ + lab |
 | Endpoint | SaaS `https://<tenant>.live.dynatrace.com/api/v2/otlp` (lab) or ActiveGate `https://<ag>:9999/e/<env-id>/api/v2/otlp`; signals under `/v1/traces`, `/v1/metrics`, `/v1/logs` | Dynatrace docs ✅ + lab |
-| Token scopes | Classic: `metrics.ingest`, `logs.ingest`, `openTelemetryTrace.ingest`; platform token: `openpipeline:*:ingest` | Dynatrace docs ✅ |
+| Token scopes | Classic: `metrics.ingest`, `logs.ingest`, `openTelemetryTrace.ingest` (`Authorization: Api-Token …`); platform token with ingest permissions (`Authorization: Bearer dt0s16…`, what Dynatrace's dtwiz configures; worked in the lab) | Dynatrace docs ✅ + lab |
+| Histograms | Stored as `<name>` (sum, count) **plus** `<name>_bucket` with `le`. Percentiles: `percentile(http.server.request.duration_bucket, 95)`; on `<name>` it returns nothing. Accuracy depends on bucket widths (.NET default: one bucket 25–50 ms) | Dynatrace docs ✅ + lab |
+| Kubernetes entities without OneAgent | Dynatrace Operator + DynaKube with ActiveGate `kubernetes-monitoring` only (platform token in `apiToken`, Operator ≥ 1.10). Its `kubernetesClusterId` = kube-system UID = the `k8s.cluster.uid` the gateway sets, which links OTel data to the cluster | Dynatrace docs ✅ + lab |
 | ≤ 50 dimensions per data point | Above it the whole point is dropped: allow-list labels | Dynatrace docs ✅ + lab |
 | ≤ 4 MB per request, protobuf | Cap batches in bytes; JSON was rejected (415) in the lab | Lab |
 | Topology enrichment | Set `k8s.*` and host resource attributes so data links to Smartscape | Dynatrace docs ✅ |
@@ -109,6 +111,17 @@ List prices are Dynatrace's documentation examples; your rate card decides. Trac
 | Pipeline / ActiveGate cut-off detected | 4–11 min (collector self-monitoring alerts) | ~24 min ("Monitoring not available") |
 
 One lab on a trial tenant: Davis may behave differently after a longer learning period.
+
+**Second lab (otel-dynatrace-baseline, 2026-11-28): OpenTelemetry only, no OneAgent, .NET 8 and 10.**
+
+| Topic | Result |
+|---|---|
+| Base layer with zero code | 4 .NET services: traces, RED, runtime metrics, logs, from one namespace annotation (OTel Operator) |
+| Logs linked to traces | **100 %** of log lines carry a trace ID (JSON console with scopes → agent copies TraceId/SpanId) |
+| Credentials in metrics | `Username=…` in `db.client.connection.pool.name` on every DB metric, until metrics were redacted too |
+| Gateway load | 48/52 % after moving delta conversion to the agents (was 373 vs 75 MiB) |
+| Kubernetes entities | Cluster and workloads via ActiveGate only; cluster ID matches the OTel `k8s.cluster.uid` |
+| Monaco project | 16 SLO / alert / dashboard queries tested against the tenant before deploying |
 
 ## Moving from OneAgent to OpenTelemetry (Dynatrace stays the backend)
 

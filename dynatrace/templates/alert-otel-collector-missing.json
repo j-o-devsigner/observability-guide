@@ -1,0 +1,55 @@
+{
+  "enabled": true,
+  "title": "OTel collectors · pods missing in {{ .cluster }}",
+  "description": "Running collector pods below desired for 5 minutes, from the ActiveGate's Kubernetes data (independent of the OTel pipeline, so it fires even when every collector is down). Runbook: {{ .runbook }}",
+  "source": "monaco",
+  "analyzer": {
+    "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+    "input": [
+      {
+        "key": "query",
+        "value": "timeseries { desired = avg(dt.kubernetes.workload.pods_desired), running = sum(dt.kubernetes.pods, filter: pod_status == \"Running\") }, by:{ k8s.workload.name }, filter: k8s.namespace.name == \"{{ .namespace }}\" and contains(k8s.workload.name, \"collector\"), interval:1m\n| fieldsAdd missing = desired[] - running[]\n| fields timeframe, interval, k8s.workload.name, missing"
+      },
+      {
+        "key": "threshold",
+        "value": "0.5"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "5"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "5"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "3"
+      }
+    ]
+  },
+  "eventTemplate": {
+    "properties": [
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "OTel collector pods missing"
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      }
+    ]
+  }
+}

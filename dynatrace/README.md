@@ -33,9 +33,12 @@ dynatrace/
 | Archetype | Configs generated | Monaco type |
 |---|---|---|
 | `api` | Availability SLO, latency SLO (if `latency_ms`), fast-burn alert, per-client error-ratio alert (if `per_client`) | `slo-v2`, `settings` (`builtin:davis.anomaly-detectors`) |
-| `queue-consumer` | Oldest-message-age SLO, DLQ count alert, backlog-growing-at-max-consumers alert (if `max_consumers`) | `slo-v2`, `settings` |
-| `batch` | "No successful run in 2 intervals" alert | `settings` |
-| `platform-service` | Internal SLO from callers' client spans (`server.address`), one saturation alert per listed resource (e.g. connections) | `slo-v2`, `settings` |
+| `queue-consumer` | Queue-wait SLO + fast alert (estimated wait = ready ÷ ack rate), DLQ alert (if `dlq_queue`), backlog-growing-at-max-consumers alert (if `max_consumers`). Broker metric names from `BROKERS` in `generate.py` (RabbitMQ, Kafka) | `slo-v2`, `settings` |
+| `batch` | "No successful run in 2 intervals" alert on the gauge `app.job.last_success_timestamp` (override with `success_metric`) | `settings` |
+| `platform-service` | Internal SLO from callers' client spans (`server.address`), one saturation alert per listed resource (`db-connections`: OTel `db.client.connection.*`, per calling service; metrics from `RESOURCES` in `generate.py`) | `slo-v2`, `settings` |
+| `platform/` (not an archetype) | Collector self-monitoring alerts, once per cluster: pods missing (ActiveGate Kubernetes data), refusing data, queue filling, export failing per signal | `settings` |
+
+Templates hold **no placeholder metrics**: metric names are parameters, filled from `BROKERS` / `RESOURCES` / defaults in `generate.py`. To support another broker or resource, add an entry there.
 | every team | Workflow: problems with `team = <team>` → the team's on-call channel | `automation` (`workflow`) |
 | everyone | One L1 service dashboard | `document` (`dashboard`) |
 
@@ -69,8 +72,9 @@ Credentials (CI secrets): `DT_ENV_URL`, `DT_API_TOKEN` (settings), `DT_OAUTH_CLI
 
 | Check | Result |
 |---|---|
-| `generate.py` on the four example services | 10 service configs + 3 team workflows |
-| `check.py` (parameters, rendered JSON, unique IDs) | ✅ 14 configs valid |
+| `generate.py` on the four example services | 11 service configs + 3 team workflows + 6 platform alerts |
+| `check.py` (parameters, rendered JSON, unique IDs) | ✅ 21 configs valid |
+| Every query against a real tenant (otel-dynatrace-baseline lab, `check_dql.py`) | ✅ api, queue-consumer, platform-service, platform alerts and dashboard queries return data |
 | `monaco deploy --dry-run` | Run it in your CI against your tenant |
 
 ## Sources

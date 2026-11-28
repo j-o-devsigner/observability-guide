@@ -68,3 +68,20 @@ connectors:
 | Low-traffic client | Longer windows, min-count guard, or synthetic traffic |
 | Client stopped calling | Traffic drop vs last week (`offset 1w`) |
 | Global view | Keep a total SLO for capacity and the platform team |
+
+## Request attributes without code (client, channel)
+
+The OneAgent "request attribute" is an OpenTelemetry **span attribute**. The cheapest way to get business context
+onto every request is to let auto-instrumentation **capture request headers** and rename them once, centrally:
+
+| Step | Where | Example (.NET) |
+|---|---|---|
+| Callers send context as headers | Frontend, partner, gateway | `X-Client-Id: acme-retail`, `X-Channel: mobile` |
+| Agent records them on the server span | `Instrumentation` CR / env | `OTEL_DOTNET_AUTO_TRACES_ASPNETCORE_INSTRUMENTATION_CAPTURE_REQUEST_HEADERS=X-Client-Id,X-Channel` → `http.request.header.x-client-id` |
+| Gateway renames to the standard name | `transform` processor | `client.id`, `client.channel`; the raw header attribute is deleted |
+| Dynatrace keeps it | Attribute capturing ("allow all" + block list, or add to the allow list) | Per-client RED, per-client error alert ([11](11-alerting.md)) |
+
+Never capture credential headers (`Authorization`, `Cookie`); the gateway's redaction deletes them anyway. Lab result
+(2026-11-28): per-client requests, errors and p95 on the service dashboard with zero code changes. To carry the client
+to downstream services, propagate it as baggage (next step).
+

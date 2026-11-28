@@ -12,17 +12,21 @@ configs:
       address: orders-db.data.svc
       target: 99.99
       consumers: checkout, orders-worker
-- id: orders-db-alert-saturation-connections
+- id: orders-db-alert-saturation-db-connections
   type:
     settings:
       schema: builtin:davis.anomaly-detectors
       scope: environment
   config:
-    name: orders-db · connections saturation
+    name: orders-db · db-connections saturation
     template: ../../../templates/alert-saturation.json
     parameters:
       service: orders-db
       team: platform-data
       runbook: https://wiki.example/runbooks/orders-db
-      resource: connections
+      used_metric: db.client.connection.count
+      used_filter: db.client.connection.state == \"used\"
+      limit_metric: db.client.connection.max
+      scope_filter: contains(db.client.connection.pool.name, \"Host=orders-db.data.svc\")
+      resource: db-connections
       threshold: 80

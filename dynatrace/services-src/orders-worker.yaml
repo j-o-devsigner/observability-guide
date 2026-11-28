@@ -2,8 +2,10 @@ service: orders-worker
 team: payments
 tier: 2
 archetype: queue-consumer
+broker: rabbitmq            # metric names come from BROKERS in generate.py
+queue: orders               # broker queue the worker consumes
 slo:
-  oldest_message_age_s: 60  # oldest message younger than this, 99% of the time
-dlq_alert: true
+  max_wait_s: 60            # estimated wait (ready / ack rate) under 60 s, 99% of minutes
+dlq_queue: orders.dlq
 runbook: https://wiki.example/runbooks/orders-worker
 max_consumers: 6                # KEDA maxReplicaCount (≤ partitions)

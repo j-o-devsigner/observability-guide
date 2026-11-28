@@ -31,3 +31,4 @@ dynatrace:
 ## Generate observability-guide.html from the Markdown files
 site:
 	python3 -I site/build.py
+	python3 -I site/check_links.py

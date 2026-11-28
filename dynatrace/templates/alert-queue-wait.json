@@ -1,0 +1,55 @@
+{
+  "enabled": true,
+  "title": "{{ .service }} · queue wait above {{ .max_wait_s }} s",
+  "description": "Estimated wait in {{ .queue }} (ready / ack rate) above the SLO threshold for 5 of 5 minutes: consumers too slow, stuck or gone. Runbook: {{ .runbook }}",
+  "source": "monaco",
+  "analyzer": {
+    "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+    "input": [
+      {
+        "key": "query",
+        "value": "timeseries { ready = avg({{ .ready_metric }}, filter: {{ .ready_filter }}), acked = sum({{ .acked_metric }}) }, interval:1m, filter: {{ .queue_dim }} == \"{{ .queue }}\"\n| fieldsAdd wait_s = if(ready[] == 0, 0, else: if(acked[] > 0, ready[] / (acked[] / 60), else: if(acked[] == 0, 999999)))\n| fields timeframe, interval, wait_s"
+      },
+      {
+        "key": "threshold",
+        "value": "{{ .max_wait_s }}"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "5"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "5"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "3"
+      }
+    ]
+  },
+  "eventTemplate": {
+    "properties": [
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "{{ .service }}: messages wait too long in {{ .queue }}"
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      }
+    ]
+  }
+}

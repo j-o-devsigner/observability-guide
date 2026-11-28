@@ -43,6 +43,10 @@ processors:
         - 'IsMatch(name, "^(go_|process_|otelcol_).*")'
 
   # Dynatrace ingests delta temporality only. Correct only if each series always reaches the same gateway instance.
+  # FAN-OUT EXCEPTION: Prometheus needs CUMULATIVE counters, Dynatrace needs DELTA. So here the agents must NOT convert
+  # (remove cumulative_to_delta from agent.yaml/cluster.yaml) and the conversion stays in the Dynatrace branch of the
+  # gateway: stateful, so each series must keep reaching the same replica (one sticky gRPC connection per agent,
+  # ClusterIP Service, no round_robin). Single-backend Dynatrace setups use gateway.yaml (stateless).
   cumulative_to_delta:
     max_staleness: 10m
 

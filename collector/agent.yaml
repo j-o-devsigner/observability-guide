@@ -50,6 +50,11 @@ processors:
     limit_percentage: 80
     spike_limit_percentage: 25
 
+  # Dynatrace stores counters and histograms as DELTA. Convert HERE, not in the gateway: this agent owns every series it
+  # produces (its node's kubelet metrics), so the gateways stay stateless and can be load-balanced (lab 2026-11-28).
+  # App SDKs should already send delta (OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta).
+  cumulative_to_delta: {}
+
   k8sattributes:
     filter:
       node_from_env_var: K8S_NODE_NAME             # only watch pods of this node (scales to big clusters)
@@ -86,7 +91,11 @@ processors:
 
 exporters:
   otlp_grpc/gateway:
-    endpoint: otel-gateway.observability.svc:4317
+    # Headless Service + round_robin: a connection to EVERY gateway pod, requests spread evenly (lab: 48/52 %; with a
+    # ClusterIP Service each client sticks to one pod: 373 vs 75 MiB). Safe because gateways are stateless (no delta
+    # conversion there). Needs a headless Service for the gateway (clusterIP: None), e.g. otel-gateway-headless.
+    endpoint: dns:///otel-gateway-headless.observability.svc.cluster.local:4317
+    balancer_name: round_robin
     tls: { insecure: true }                        # in-cluster hop; use TLS if your policy requires it
     sending_queue:                                 # persistent: survives agent restarts and long outages (lab: 0 lost)
       enabled: true
@@ -105,10 +114,18 @@ service:
   telemetry:
     metrics:
       level: detailed
+      readers:                                     # self-monitoring through the gateway (if the gateway is down, the
+        - periodic:                                # Kubernetes "pods missing" alert covers it, see standard/16)
+            interval: 30000
+            exporter:
+              otlp:
+                protocol: http/protobuf
+                endpoint: http://otel-gateway-headless.observability.svc.cluster.local:4318/v1/metrics
+                temporality_preference: delta
   pipelines:
     metrics:
       receivers: [otlp, kubeletstats]
-      processors: [memory_limiter, k8sattributes]
+      processors: [memory_limiter, k8sattributes, cumulative_to_delta]
       exporters: [otlp_grpc/gateway]
     logs:
       receivers: [otlp, filelog]

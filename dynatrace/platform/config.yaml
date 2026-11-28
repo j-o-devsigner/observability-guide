@@ -1,0 +1,34 @@
+# Collector self-monitoring alerts (standard/16), deployed once per cluster. Parameters: cluster name (k8s.cluster.name
+# on every signal), the namespace where the collectors run, owner. The send-failed alert exists once per signal because
+# its counter only appears after the first failure (a DQL query with one missing metric returns nothing at all).
+configs:
+  - id: otel-collector-missing
+    type: { settings: { schema: builtin:davis.anomaly-detectors, scope: environment } }
+    config:
+      name: OTel collectors · pods missing
+      template: ../templates/alert-otel-collector-missing.json
+      parameters: &p { cluster: prod-aks-01, namespace: monitoring, team: platform-observability, runbook: https://wiki.example/runbooks/otel-collector }
+  - id: otel-refusing
+    type: { settings: { schema: builtin:davis.anomaly-detectors, scope: environment } }
+    config: { name: OTel collectors · refusing data, template: ../templates/alert-otel-refusing.json, parameters: *p }
+  - id: otel-queue-filling
+    type: { settings: { schema: builtin:davis.anomaly-detectors, scope: environment } }
+    config: { name: OTel collectors · queue filling, template: ../templates/alert-otel-queue-filling.json, parameters: *p }
+  - id: otel-send-failed-spans
+    type: { settings: { schema: builtin:davis.anomaly-detectors, scope: environment } }
+    config:
+      name: OTel collectors · export failing (spans)
+      template: ../templates/alert-otel-send-failed.json
+      parameters: { cluster: prod-aks-01, team: platform-observability, runbook: https://wiki.example/runbooks/otel-collector, signal: spans }
+  - id: otel-send-failed-metric-points
+    type: { settings: { schema: builtin:davis.anomaly-detectors, scope: environment } }
+    config:
+      name: OTel collectors · export failing (metric points)
+      template: ../templates/alert-otel-send-failed.json
+      parameters: { cluster: prod-aks-01, team: platform-observability, runbook: https://wiki.example/runbooks/otel-collector, signal: metric_points }
+  - id: otel-send-failed-log-records
+    type: { settings: { schema: builtin:davis.anomaly-detectors, scope: environment } }
+    config:
+      name: OTel collectors · export failing (log records)
+      template: ../templates/alert-otel-send-failed.json
+      parameters: { cluster: prod-aks-01, team: platform-observability, runbook: https://wiki.example/runbooks/otel-collector, signal: log_records }

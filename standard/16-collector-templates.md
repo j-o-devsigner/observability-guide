@@ -20,16 +20,16 @@ Why three: the agent must run on every node; the cluster collector must run **on
 
 | Tier | Pipeline | Receivers | Processors (in order) | Exporter |
 |---|---|---|---|---|
-| Agent | metrics | `otlp`, `kubeletstats` | `memory_limiter`, `k8sattributes` | gateway (persistent queue) |
+| Agent | metrics | `otlp`, `kubeletstats` | `memory_limiter`, `k8sattributes`, `cumulative_to_delta` | gateway (persistent queue, `round_robin`) |
 | Agent | logs | `otlp`, `filelog` | `memory_limiter`, `k8sattributes`, `transform/parse_json_logs` | gateway |
 | Agent | traces | `otlp` | `memory_limiter`, `k8sattributes` | gateway |
-| Cluster | metrics | `k8s_cluster`, `httpcheck` | `memory_limiter` | gateway |
+| Cluster | metrics | `k8s_cluster`, `httpcheck` (+ broker receivers, e.g. `rabbitmq`) | `memory_limiter`, `cumulative_to_delta` | gateway |
 | Cluster | logs | `k8sobjects` (events) | `memory_limiter` | gateway |
-| Gateway | metrics | `otlp` | `memory_limiter`, `resource/cluster`, `transform/metric_labels`, `cumulative_to_delta` | Dynatrace |
+| Gateway | metrics | `otlp` | `memory_limiter`, `transform/redact`, `resource/cluster`, `transform/metric_labels` | Dynatrace |
 | Gateway | logs | `otlp` | `memory_limiter`, `transform/redact`, `resource/cluster` | Dynatrace |
 | Gateway | traces | `otlp` | `memory_limiter`, `filter/drop_health_checks`, `transform/redact`, `resource/cluster` | Dynatrace |
 
-Processor order rule: `memory_limiter` first; filters before expensive transforms; identity and conversion last.
+Processor order rule: `memory_limiter` first; filters before expensive transforms; identity last. **Delta conversion where the series is born** (agent, cluster collector), so the gateway stays stateless and can be load-balanced and scaled freely.
 
 ## Settings that matter (all measured in the lab)
 
@@ -40,44 +40,55 @@ Processor order rule: `memory_limiter` first; filters before expensive transform
 | Byte batches 1–3 MB | Agent, gateway | Stays under Dynatrace's 4 MB request limit during catch-up |
 | `block_on_overflow: true` | Gateway | Backpressure: agents keep data on disk instead of the gateway dropping it |
 | `transform/metric_labels` allow-list | Gateway | Labels 50 → 28; series churn on container restart 470 → 18 |
-| `transform/redact` | Gateway | No usernames, tokens, emails in Dynatrace (40,892 leaked spans before) |
+| `transform/redact` on **traces, logs and metrics** | Gateway | No usernames, tokens, emails in Dynatrace (40,892 leaked spans before). Metrics too: Npgsql puts the connection string (`Username=…`) in `db.client.connection.pool.name` on every DB metric; found and fixed in the second lab |
+| `cumulative_to_delta` in agents + `round_robin` over a headless Service | Agent, cluster → gateway | Gateway load **48 % / 52 %** (before: one gateway 373 MiB, the other 75 MiB, and memory-limiter refusals). After a gateway rollout, agents reconnected in ~30 s; queues covered the gap |
 | `filter/drop_health_checks` | Gateway | Probe spans removed (1 per probe per pod, forever) |
 
 ## Self-monitoring
 
-The pipeline can fail silently: if the collector dies, its own alerts die with it. Send the collectors' internal metrics to Dynatrace (the gateway template already does) and alert on them there.
+The pipeline can fail silently: if the collector dies, its own alerts die with it. Three rules:
+
+| Rule | Why |
+|---|---|
+| **Gateway → Dynatrace directly** for its own metrics (`service.telemetry` periodic OTLP reader, own path) | A stuck pipeline must not hide its own failure |
+| **Agents / cluster collector → through the gateway** | Simple; if the gateway is down, the next rule covers it |
+| **"Collector pods missing" from Kubernetes data that does not flow through OTel** (Dynatrace ActiveGate `kubernetes-monitoring`) | A dead collector cannot report its own death |
 
 ```yaml
 service:
   telemetry:
     metrics:
-      level: detailed            # required by Dynatrace's collector self-monitoring dashboards
+      level: detailed
       readers:
         - periodic:
+            interval: 30000
             exporter:
               otlp:
                 protocol: http/protobuf
-                endpoint: ${env:DT_ENDPOINT}/v1/metrics
+                endpoint: ${env:DT_ENDPOINT}/v1/metrics     # agents: http://<gateway-headless>:4318/v1/metrics
                 temporality_preference: delta
+                headers:
+                  - name: Authorization
+                    value: ${env:DT_AUTHORIZATION}
 ```
 
-| Alert | Signal (internal metric) | Condition ⚠️ | Severity |
+Alerts as code: `dynatrace/platform/` (Monaco, once per cluster).
+
+| Alert | Signal | Rule ⚠️ | Proven by (lab 2026-11-28) |
 |---|---|---|---|
-| Receiver refusing data | `otelcol_receiver_refused_*` | > 0 for 2 min | critical |
-| Exporter dropping data (queue full) | `otelcol_exporter_enqueue_failed_*` | > 0 for 1 min | critical |
-| Exporter send failing | `otelcol_exporter_send_failed_*` | > 0 for 5 min | warning |
-| Queue filling | `otelcol_exporter_queue_size / otelcol_exporter_queue_capacity` | > 0.8 for 5 min (OTel docs: scale out at 60–70%) | warning |
-| Exporter stuck | sent = 0 while received > 0 | 10 min | critical |
-| Collector tier missing | no self-monitoring data from a tier | 3 min | critical |
-| Node sends nothing | node without `k8s.node.*` metrics | 5 min | critical |
+| Collector pods missing | `dt.kubernetes.workload.pods_desired` − `dt.kubernetes.pods` (Running), ActiveGate data | > 0 for 5 of 5 min | Agent DaemonSet rolled to a non-existent image → **fired** for the agent workload |
+| Export failing (one alert per signal) | `otelcol_exporter_send_failed_{spans,metric_points,log_records}` | > 0 for 3 of 5 min | Gateway exporter pointed at a wrong path → **all three fired** on both gateways (up to 2,467 failed points/min) |
+| Refusing data | `otelcol_receiver_refused_*` | > 0 for 3 of 5 min | Gateway memory limiter squeezed → **fired** on both gateways (up to 24,862 refused items/min) |
+| Queue filling | `otelcol_exporter_queue_size / otelcol_exporter_queue_capacity` | > 80 % for 5 of 5 min | Stayed quiet in all three faults, correctly: a 404 is permanent (dropped, not queued) |
 
-In Dynatrace, create these as custom alerts (anomaly detectors) on a DQL query, for example:
+Each fault fired its own alert and nothing else; a healthy 12-minute window fired nothing.
 
-```text
-timeseries failed = sum(otelcol_exporter_send_failed_log_records), by:{service.instance.id, exporter}
-```
-
-Check the exact metric keys in your tenant first: collector versions differ in naming (lab: 0.162 dropped the `_total` suffix, and rules written for `_total` matched nothing). In the lab, these alerts fired 4–11 min after a real fault; Dynatrace's built-in "monitoring not available" problem took ~24 min. **Test each alert by breaking something** (stop a collector, block the backend).
+| Lesson | Detail |
+|---|---|
+| **A metric that doesn't exist yet empties the whole query** | `otelcol_exporter_send_failed_*` appears only after the first failure, and a DQL query naming one missing metric returns no records at all, even with other metrics in it. So: one alert per signal; "no data" means healthy |
+| Metric names differ by collector version | 0.162: underscores, no `_total` (`otelcol_receiver_refused_spans`). Check `metrics \| filter startsWith(metric.key, "otelcol")` in your tenant |
+| Test by breaking | The lab script (`fault-test-selfmon.py`) breaks the pipeline three ways and replays each alert's rule on the stored data |
+| Faster than built-in | First lab: collector alerts 4–11 min after a real fault; Dynatrace's built-in "monitoring not available" ~24 min |
 
 ## Adapting the templates
 
@@ -97,7 +108,8 @@ Check the exact metric keys in your tenant first: collector versions differ in n
 |---|---|
 | Apps export straight to Dynatrace | Apps → agent → gateway: one place for masking, identity and backend changes |
 | `k8s_cluster` in the DaemonSet | One cluster collector (DaemonSet = duplicate data per node) |
-| Tail sampling or `cumulative_to_delta` behind a round-robin load balancer | Same trace / series must reach the same gateway replica |
+| Delta conversion in the gateway behind a round-robin balancer | Convert in the agents (stateless gateways); tail sampling: `loadbalancing` exporter by trace ID |
+| Redaction only on traces and logs | Metrics carry attributes too (DB pool names with connection strings) |
 | Memory-only queues at the edge | Persistent queue on the agent |
 | No self-monitoring | Internal metrics → Dynatrace + alerts, tested |
 | Contrib image with every component in production | Pinned version; ideally a custom build with only the components you use |

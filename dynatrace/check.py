@@ -25,7 +25,7 @@ def render(text, params):
 
 
 def main():
-    files = sorted((HERE / "projects").rglob("config.yaml")) + [HERE / "shared" / "config.yaml"]
+    files = sorted((HERE / "projects").rglob("config.yaml")) + [HERE / "shared" / "config.yaml", HERE / "platform" / "config.yaml"]
     ok = bad = 0
     ids = set()
     for f in files:

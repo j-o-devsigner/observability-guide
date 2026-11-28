@@ -117,7 +117,7 @@ A trace is kept if **any** policy says sample. Errors and slow requests are alwa
 
 | Rule | Why |
 |---|---|
-| Metrics as **delta** (`cumulative_to_delta` in one gateway hop) | Cumulative counters are dropped |
+| Metrics as **delta**: SDK preference delta, `cumulative_to_delta` in the agent / cluster collector (not the gateway) | Cumulative counters are dropped; converting at the source keeps gateways stateless |
 | ≤ 50 dimensions per data point | The whole point is dropped above it |
 | ≤ 4 MB per request, OTLP **protobuf** | Larger requests rejected; JSON rejected (lab) |
 | Token: `metrics.ingest`, `logs.ingest`, `openTelemetryTrace.ingest` (or platform token `openpipeline:*:ingest`) | Least privilege |

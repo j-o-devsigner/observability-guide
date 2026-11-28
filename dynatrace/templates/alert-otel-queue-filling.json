@@ -1,0 +1,55 @@
+{
+  "enabled": true,
+  "title": "OTel collectors · export queue above 80 %",
+  "description": "An exporter queue is above 80 % of capacity for 5 minutes: the next stop is dropped data (or backpressure to the agents). Runbook: {{ .runbook }}",
+  "source": "monaco",
+  "analyzer": {
+    "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+    "input": [
+      {
+        "key": "query",
+        "value": "timeseries { size = max(otelcol_exporter_queue_size), cap = max(otelcol_exporter_queue_capacity) }, by:{ k8s.pod.name, exporter }, filter: k8s.cluster.name == \"{{ .cluster }}\", interval:1m\n| fieldsAdd fill_pct = 100 * size[] / cap[]\n| fields timeframe, interval, k8s.pod.name, exporter, fill_pct"
+      },
+      {
+        "key": "threshold",
+        "value": "80"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "5"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "5"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "3"
+      }
+    ]
+  },
+  "eventTemplate": {
+    "properties": [
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "OTel collector queue filling"
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      }
+    ]
+  }
+}

@@ -22,9 +22,10 @@
 
 | Setting | File |
 |---|---|
-| `DT_ENDPOINT`, `DT_API_TOKEN` (SaaS or in-cluster ActiveGate) | gateway |
+| `DT_ENDPOINT`, `DT_AUTHORIZATION` (`Api-Token <classic>` or `Bearer <platform token>`; SaaS or in-cluster ActiveGate) | gateway |
 | `K8S_CLUSTER_NAME`, `K8S_CLUSTER_UID`, `DEPLOY_ENV` | gateway |
-| Gateway service address `otel-gateway.observability.svc` | agent, cluster |
+| Gateway **headless** service `otel-gateway-headless.observability.svc` (`clusterIP: None`) for gRPC `round_robin` | agent, cluster |
 | Label allow-list, redaction rules | gateway |
 | `httpcheck` targets | cluster |
-| Tail sampling / `cumulative_to_delta`: same trace or series must reach the same gateway replica | gateway |
+| Fan-out to Prometheus + Dynatrace (`gateway-fanout.yaml`): Prometheus needs cumulative, so convert to delta in the gateway's Dynatrace branch (sticky connections, no `round_robin`) and remove `cumulative_to_delta` from the agents | agent, cluster, gateway-fanout |
+| Tail sampling: same trace must reach the same gateway replica (use the `loadbalancing` exporter by trace ID). Delta conversion is in the agents, so it doesn't need stickiness | gateway |

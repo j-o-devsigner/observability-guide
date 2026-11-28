@@ -1,14 +1,14 @@
 {
   "enabled": true,
   "title": "{{ .service }} · messages in the dead-letter queue",
-  "description": "Count alert: every message in the DLQ is a failed promise. Runbook: {{ .runbook }}",
+  "description": "Count alert: every message in {{ .dlq_queue }} is a failed promise. Runbook: {{ .runbook }}",
   "source": "monaco",
   "analyzer": {
     "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
     "input": [
       {
         "key": "query",
-        "value": "timeseries dlq = sum(<dlq messages metric>), filter:{ service.name == \"{{ .service }}\" }, interval:5m"
+        "value": "timeseries dlq = max({{ .ready_metric }}, filter: {{ .ready_filter }}), filter: {{ .queue_dim }} == \"{{ .dlq_queue }}\", interval:5m"
       },
       {
         "key": "threshold",
@@ -40,7 +40,7 @@
       },
       {
         "key": "event.name",
-        "value": "{{ .service }}: messages landed in the DLQ"
+        "value": "{{ .service }}: messages landed in {{ .dlq_queue }}"
       },
       {
         "key": "team",

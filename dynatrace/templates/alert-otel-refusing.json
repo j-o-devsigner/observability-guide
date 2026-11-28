@@ -1,0 +1,55 @@
+{
+  "enabled": true,
+  "title": "OTel collectors · refusing data",
+  "description": "A collector's receivers refuse data (memory limiter or a full pipeline) for 3 of 5 minutes: senders retry or drop. Scale the gateway or raise its memory. Runbook: {{ .runbook }}",
+  "source": "monaco",
+  "analyzer": {
+    "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+    "input": [
+      {
+        "key": "query",
+        "value": "timeseries { s = sum(otelcol_receiver_refused_spans), m = sum(otelcol_receiver_refused_metric_points), l = sum(otelcol_receiver_refused_log_records) }, by:{ k8s.pod.name }, filter: k8s.cluster.name == \"{{ .cluster }}\", interval:1m\n| fieldsAdd refused = s[] + m[] + l[]\n| fields timeframe, interval, k8s.pod.name, refused"
+      },
+      {
+        "key": "threshold",
+        "value": "0"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "3"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "5"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "5"
+      }
+    ]
+  },
+  "eventTemplate": {
+    "properties": [
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "OTel collector refusing data"
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      }
+    ]
+  }
+}

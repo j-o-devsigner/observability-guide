@@ -1,0 +1,55 @@
+{
+  "enabled": true,
+  "title": "OTel collectors · export failing ({{ .signal }})",
+  "description": "An exporter fails to send {{ .signal }} for 3 of 5 minutes (backend down, auth, quota, rejected data). The counter only exists after the first failure: no data = healthy. Runbook: {{ .runbook }}",
+  "source": "monaco",
+  "analyzer": {
+    "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+    "input": [
+      {
+        "key": "query",
+        "value": "timeseries failed = sum(otelcol_exporter_send_failed_{{ .signal }}), by:{ k8s.pod.name, exporter }, filter: k8s.cluster.name == \"{{ .cluster }}\", interval:1m\n| fields timeframe, interval, k8s.pod.name, exporter, failed"
+      },
+      {
+        "key": "threshold",
+        "value": "0"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "3"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "5"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "5"
+      }
+    ]
+  },
+  "eventTemplate": {
+    "properties": [
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "OTel collector export failing"
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      }
+    ]
+  }
+}

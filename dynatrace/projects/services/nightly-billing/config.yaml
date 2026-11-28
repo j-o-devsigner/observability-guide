@@ -13,3 +13,4 @@ configs:
       team: finance-platform
       runbook: https://wiki.example/runbooks/nightly-billing
       max_gap_h: 48
+      success_metric: app.job.last_success_timestamp

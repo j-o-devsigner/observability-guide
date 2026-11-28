@@ -107,6 +107,8 @@ OTel: ERROR (17) and above mean an erroneous situation; unhandled exceptions tha
 | **4. Dynatrace OpenPipeline** | Masking processor in the Processing stage, before storage in Grail; works for all ingest channels | A central safety net for anything that slipped through |
 | **5. Storage** | Bucket per log class with retention and access rights; audit logs separate | Limits exposure of what remains |
 
+The collector layer must cover **traces, logs and metrics**: in the second lab, the Postgres driver's metrics carried `Username=…` in an attribute while traces and logs were already clean.
+
 Dynatrace recommends combining masking **at capture** and **at ingest** (two layers). Lab evidence: before gateway masking, auto-instrumentation sent a database username in **40,892** spans to Dynatrace; the gateway rules fixed it for every backend at once, proven by an end-to-end redaction test.
 
 **Pseudonymize instead of deleting** when you need to correlate: a salted hash of a user ID lets you count "affected users" and follow one session without storing who it is ⚠️ (check your privacy/legal rules).

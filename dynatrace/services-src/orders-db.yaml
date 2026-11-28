@@ -8,5 +8,5 @@ consumers: [checkout, orders-worker]
 slo:
   availability: 99.99            # stricter than every user-facing SLO that depends on it
 saturation:
-  - { resource: connections, threshold: 80 }
+  - { resource: db-connections, threshold: 80 }   # metrics from RESOURCES in generate.py; per calling service
 runbook: https://wiki.example/runbooks/orders-db

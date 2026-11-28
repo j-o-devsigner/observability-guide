@@ -4,7 +4,7 @@
 # Stateless: the durable buffer is on the agents; a full queue BLOCKS (backpressure) instead of dropping.
 # Based on the aks-observability lab gateway (tested: masking, churn, log loss). Validated with
 # otel/opentelemetry-collector-contrib:0.162.0 (`make check-collector`).
-# Needs env: DT_ENDPOINT (https://<tenant>.live.dynatrace.com/api/v2/otlp or the ActiveGate URL), DT_API_TOKEN
+# Needs env: DT_ENDPOINT (https://<tenant>.live.dynatrace.com/api/v2/otlp or the ActiveGate URL), DT_AUTHORIZATION ("Api-Token …" or "Bearer <platform token>")
 #            (scopes: metrics.ingest, logs.ingest, openTelemetryTrace.ingest), K8S_CLUSTER_NAME, K8S_CLUSTER_UID
 #            (uid of the kube-system namespace), DEPLOY_ENV.
 # A second backend (e.g. an open-source stack) = one more exporter in the pipelines: see gateway-fanout.yaml.
@@ -52,6 +52,13 @@ processors:
           - replace_all_patterns(attributes, "value", "(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]+", "$${1} REDACTED")
           - replace_all_patterns(attributes, "value", "eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "REDACTED_JWT")
           - replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "REDACTED_EMAIL")
+    # METRICS too (lab 2026-11-28): Npgsql puts the connection string in db.client.connection.pool.name on every DB
+    # metric ("Host=...;Username=shop;..."). Redacting only traces and logs leaked it to Dynatrace.
+    metric_statements:
+      - context: datapoint
+        statements:
+          - replace_pattern(attributes["db.client.connection.pool.name"], "(?i)\\b((?:user(?:name| ?id)?|uid|password|pwd)\\s*=)[^;]*", "$${1}REDACTED")
+          - replace_all_patterns(attributes, "value", "(?i)\\b((?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token)\\s*[=:]\\s*)[^\\s,;&\"$][^\\s,;&\"]*", "$${1}REDACTED")
     log_statements:
       - context: log
         statements:
@@ -73,16 +80,16 @@ processors:
           - delete_key(attributes, "network.peer.address")
           - delete_key(attributes, "network.peer.port")
 
-  # Dynatrace ingests delta only. Stateful: each series must always reach the same gateway replica
-  # (fine when each agent keeps one gRPC connection to one gateway, as in the lab).
-  cumulative_to_delta:
-    max_staleness: 10m
+  # No cumulative_to_delta here: agents and the cluster collector convert before sending, so the gateway is STATELESS
+  # (any replica takes any request: round_robin from the agents, HPA, no sticky connections). Lab 2026-11-28.
 
 exporters:
   otlp_http/dynatrace:
     endpoint: ${env:DT_ENDPOINT}
     headers:
-      Authorization: "Api-Token ${env:DT_API_TOKEN}"
+      # Classic access token: "Api-Token <token>". Platform token: "Bearer <dt0s16…>" (works for OTLP ingest; lab
+      # 2026-11-28, the same format Dynatrace's dtwiz writes). Keep the whole value in one env var to switch freely.
+      Authorization: "${env:DT_AUTHORIZATION}"
     sending_queue:
       enabled: true
       sizer: bytes
@@ -109,11 +116,11 @@ service:
                 temporality_preference: delta
                 headers:
                   - name: Authorization
-                    value: "Api-Token ${env:DT_API_TOKEN}"
+                    value: "${env:DT_AUTHORIZATION}"
   pipelines:
     metrics:
       receivers: [otlp]
-      processors: [memory_limiter, resource/cluster, transform/metric_labels, cumulative_to_delta]
+      processors: [memory_limiter, transform/redact, resource/cluster, transform/metric_labels]
       exporters: [otlp_http/dynatrace]
     logs:
       receivers: [otlp]

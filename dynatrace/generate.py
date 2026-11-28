@@ -21,6 +21,30 @@ WORKFLOW = {"automation": {"resource": "workflow"}}
 # Defaults by tier (standard/16): thresholds are rules of thumb, override them in the service file.
 TIER = {1: {"burn_threshold": 14.4}, 2: {"burn_threshold": 14.4}, 3: {}}
 
+# Metric names per technology, so templates hold no placeholders. Add a broker or resource here, not in a template.
+# Filters are DQL; q() escapes their quotes for the JSON string they end up in.
+BROKERS = {
+    # OTel Collector rabbitmqreceiver (management API). Queue name is a RESOURCE attribute: keep it in the metric allow-list.
+    "rabbitmq": {"ready_metric": "rabbitmq.message.current", "ready_filter": 'state == "ready"',
+                 "acked_metric": "rabbitmq.message.acknowledged", "consumers_metric": "rabbitmq.consumer.count",
+                 "queue_dim": "rabbitmq.queue.name"},
+    # OTel Collector kafkametricsreceiver: lag is the backlog; "acked" = messages consumed (offset growth)
+    "kafka": {"ready_metric": "kafka.consumer_group.lag_sum", "ready_filter": "true",
+              "acked_metric": "kafka.consumer_group.offset_sum", "consumers_metric": "kafka.consumer_group.members",
+              "queue_dim": "topic"},
+}
+RESOURCES = {
+    # OTel semantic conventions db.client.connection.* (Npgsql, SqlClient, JDBC pools...), measured by each CALLER
+    "db-connections": {"used_metric": "db.client.connection.count", "used_filter": 'db.client.connection.state == "used"',
+                       "limit_metric": "db.client.connection.max"},
+}
+BATCH_SUCCESS_METRIC = "app.job.last_success_timestamp"     # gauge (unix seconds) the job sets on success (standard/06)
+
+
+def q(text):
+    """Escape a DQL fragment for use inside a JSON string value."""
+    return str(text).replace("\\", "\\\\").replace('"', '\\"')
+
 
 def cfg(cid, ctype, name, template, **params):
     return {"id": cid, "type": copy.deepcopy(ctype), "config": {"name": name, "template": f"{TPL}/{template}", "parameters": params}}
@@ -42,19 +66,24 @@ def api(s, base):
 
 
 def queue_consumer(s, base):
-    out = [cfg(f"{s['service']}-slo-queue-age", "slo-v2", f"{s['service']} · oldest message age", "slo-queue-age.json",
-               **base, max_age_s=s["slo"]["oldest_message_age_s"])]
-    if s.get("dlq_alert", True):
-        out.append(cfg(f"{s['service']}-alert-dlq", ANOMALY, f"{s['service']} · DLQ", "alert-dlq.json", **base))
+    """Queue consumer: SLO + fast alert on the estimated wait (Little's law), optional DLQ and capacity alerts."""
+    broker = {k: q(v) for k, v in BROKERS[s.get("broker", "rabbitmq")].items()}
+    max_wait = s["slo"].get("max_wait_s", s["slo"].get("oldest_message_age_s"))
+    qp = dict(base, **broker, queue=s["queue"], max_wait_s=max_wait)
+    out = [cfg(f"{s['service']}-slo-queue-wait", "slo-v2", f"{s['service']} · queue wait", "slo-queue-wait.json",
+               **qp, target=s["slo"].get("target", 99)),
+           cfg(f"{s['service']}-alert-queue-wait", ANOMALY, f"{s['service']} · queue wait", "alert-queue-wait.json", **qp)]
+    if s.get("dlq_queue"):
+        out.append(cfg(f"{s['service']}-alert-dlq", ANOMALY, f"{s['service']} · DLQ", "alert-dlq.json", **qp, dlq_queue=s["dlq_queue"]))
     if "max_consumers" in s:                  # autoscaled: at max AND backlog growing = capacity problem (standard/13)
         out.append(cfg(f"{s['service']}-alert-backlog-at-max", ANOMALY, f"{s['service']} · backlog at max consumers",
-                       "alert-backlog-at-max.json", **base, max_consumers=s["max_consumers"]))
+                       "alert-backlog-at-max.json", **qp, max_consumers=s["max_consumers"]))
     return out
 
 
 def batch(s, base):
     return [cfg(f"{s['service']}-alert-batch-overdue", ANOMALY, f"{s['service']} · batch overdue", "alert-batch-overdue.json",
-                **base, max_gap_h=2 * s["schedule_hours"])]
+                **base, max_gap_h=2 * s["schedule_hours"], success_metric=s.get("success_metric", BATCH_SUCCESS_METRIC))]
 
 
 def platform_service(s, base):
@@ -63,8 +92,11 @@ def platform_service(s, base):
                "slo-internal-client.json", **base, address=s["address"], target=s["slo"]["availability"],
                consumers=", ".join(s.get("consumers", [])))]
     for sat in s.get("saturation", []):
+        metrics = {k: q(v) for k, v in {**RESOURCES.get(sat["resource"], {}), **{k: v for k, v in sat.items() if k.endswith(("_metric", "_filter"))}}.items()}
+        # Which callers' pools belong to this service: by default the pool name contains its host (Npgsql: "Host=<host>;...")
+        scope = q(sat.get("scope_filter", f'contains(db.client.connection.pool.name, "Host={s["address"].split(":")[0]}")'))
         out.append(cfg(f"{s['service']}-alert-saturation-{sat['resource']}", ANOMALY, f"{s['service']} · {sat['resource']} saturation",
-                       "alert-saturation.json", **base, resource=sat["resource"], threshold=sat["threshold"]))
+                       "alert-saturation.json", **base, **metrics, scope_filter=scope, resource=sat["resource"], threshold=sat["threshold"]))
     return out
 
 
