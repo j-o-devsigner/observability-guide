@@ -35,7 +35,7 @@ def main():
             ids.add(c["id"])
             tpl = (f.parent / c["config"]["template"]).resolve()
             try:
-                json.loads(render(tpl.read_text(), c["config"].get("parameters", {})))
+                json.loads(render(tpl.read_text(), {"name": c["config"]["name"], **c["config"].get("parameters", {})}))   # Monaco provides .name
                 ok += 1
             except FileNotFoundError:
                 print(f"FAIL {c['id']}: template {tpl} not found"); bad += 1

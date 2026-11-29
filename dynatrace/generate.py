@@ -60,6 +60,9 @@ def api(s, base):
                        "slo-latency.json", **base, latency_ms=slo["latency_ms"], target=slo.get("latency_target", 99)))
     out.append(cfg(f"{s['service']}-alert-burn-rate", ANOMALY, f"{s['service']} · SLO fast burn", "alert-burn-rate.json",
                    **base, target=slo["availability"], threshold=s.get("burn_threshold", TIER[s["tier"]].get("burn_threshold", 14.4))))
+    if not s.get("entry_point", False):      # internal API: nobody outside should start a trace here (standard/11, security)
+        out.append(cfg(f"{s['service']}-alert-unexpected-entry", ANOMALY, f"{s['service']} · unexpected entry point",
+                       "alert-unexpected-entry.json", **base))
     if s.get("per_client"):
         out.append(cfg(f"{s['service']}-alert-client-ratio", ANOMALY, f"{s['service']} · error ratio per client",
                        "alert-client-ratio.json", **base, ratio_pct=s.get("client_ratio_pct", 5), min_errors=s.get("client_min_errors", 20)))
@@ -106,8 +109,9 @@ REQUIRED = ["service", "team", "tier", "archetype", "runbook"]
 
 
 def main():
-    if OUT.exists():
-        shutil.rmtree(OUT)                    # generated output only; services-src and templates are untouched
+    for sub in ("services", "teams"):        # only the folders this script owns (others, e.g. projects/catalog, stay)
+        if (OUT / sub).exists():
+            shutil.rmtree(OUT / sub)
     teams = {}
     for f in sorted(SRC.glob("*.yaml")):
         s = yaml.safe_load(f.read_text())

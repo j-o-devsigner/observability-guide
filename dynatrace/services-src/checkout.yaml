@@ -3,6 +3,7 @@ service: checkout
 team: payments
 tier: 1
 archetype: api
+entry_point: true           # public API behind the ingress; internal APIs omit it and get an "unexpected entry point" alert
 slo:
   availability: 99.9        # % non-5xx server spans, 28 days
   latency_ms: 500

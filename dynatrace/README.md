@@ -36,6 +36,7 @@ dynatrace/
 | `queue-consumer` | Queue-wait SLO + fast alert (estimated wait = ready ÷ ack rate), DLQ alert (if `dlq_queue`), backlog-growing-at-max-consumers alert (if `max_consumers`). Broker metric names from `BROKERS` in `generate.py` (RabbitMQ, Kafka) | `slo-v2`, `settings` |
 | `batch` | "No successful run in 2 intervals" alert on the gauge `app.job.last_success_timestamp` (override with `success_metric`) | `settings` |
 | `platform-service` | Internal SLO from callers' client spans (`server.address`), one saturation alert per listed resource (`db-connections`: OTel `db.client.connection.*`, per calling service; metrics from `RESOURCES` in `generate.py`) | `slo-v2`, `settings` |
+| `api` with no `entry_point: true` | Also an **unexpected entry point** alert: an internal service that starts traces was called directly (bypass, attack, lost propagation) |
 | `platform/` (not an archetype) | Collector self-monitoring alerts, once per cluster: pods missing (ActiveGate Kubernetes data), refusing data, queue filling, export failing per signal | `settings` |
 
 Templates hold **no placeholder metrics**: metric names are parameters, filled from `BROKERS` / `RESOURCES` / defaults in `generate.py`. To support another broker or resource, add an entry there.
@@ -84,6 +85,8 @@ Lessons from the first real deploy (all fixed in the templates):
 | `executionSettings: Must not be null` on every custom alert | Templates carry `"executionSettings": {"queryOffset": 2}`; `queryOffset` must be 1–60 minutes (wait for late data) |
 | SLO `description` "size must be between 1 and 250" | Short descriptions; the reasoning lives in the guide, not in the object |
 | DQL `` `\` isn't allowed here `` | Monaco **JSON-escapes parameter values itself**: pass DQL fragments raw (no extra escaping in the generator); `check.py` renders the same way |
+| Dashboard variable empty in the UI | Write dashboards in the **current document format** (`version: 21`, variables `version: 2` with `input` and `defaultValue`); an old-format template is converted on import and the variable query was lost |
+| Custom alert: "Dealerting samples must be less than or equal to" the sliding window | `dealertingSamples` ≤ `slidingWindow` |
 | Monaco: missing scope `app-engine:apps:run` (403) | A QuickStart/ingest token can't deploy; scopes are listed in the lab's `manifest.yaml` |
 | `monaco deploy --dry-run` | Run it in your CI against your tenant |
 
