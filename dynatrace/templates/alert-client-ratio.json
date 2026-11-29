@@ -6,7 +6,7 @@
   "analyzer": {
     "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
     "input": [
-      { "key": "query", "value": "fetch spans, from:-1h\n| filter service.name == \"{{ .service }}\" and span.kind == \"server\"\n| makeTimeseries { total = count(), errors = countIf(http.response.status_code >= 500) }, by:{ client.id }, interval:10m\n| fieldsAdd guarded_ratio = iCollectArray(if(errors[] >= {{ .min_errors }}, 100 * errors[] / total[], else: 0))\n| fields timeframe, interval, client.id, guarded_ratio" },
+      { "key": "query", "value": "fetch spans, from:-1h\n| filter service.name == \"{{ .service }}\" and transaction.is_root_span == true\n| makeTimeseries { total = count(), errors = countIf(transaction.is_failed == true) }, by:{ client.id }, interval:10m\n| fieldsAdd guarded_ratio = iCollectArray(if(errors[] >= {{ .min_errors }}, 100 * errors[] / total[], else: 0))\n| fields timeframe, interval, client.id, guarded_ratio" },
       { "key": "threshold", "value": "{{ .ratio_pct }}" },
       { "key": "alertCondition", "value": "ABOVE" },
       { "key": "violatingSamples", "value": "1" },
