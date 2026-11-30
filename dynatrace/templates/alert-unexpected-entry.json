@@ -8,7 +8,7 @@
     "input": [
       {
         "key": "query",
-        "value": "fetch spans, from:-15m\n| filter service.name == \"{{ .service }}\" and transaction.is_root_span == true and isNull(span.parent_id)\n| makeTimeseries direct_calls = count(), interval:1m"
+        "value": "fetch spans\n| filter service.name == \"{{ .service }}\" and transaction.is_root_span == true and isNull(span.parent_id)\n| makeTimeseries direct_calls = count(), by:{ dt.entity.service, service.name }, interval:1m"
       },
       {
         "key": "threshold",
@@ -43,7 +43,11 @@
       },
       {
         "key": "event.name",
-        "value": "{{ .service }} called directly, bypassing its callers"
+        "value": "{dims:service.name} called directly, bypassing its callers"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** **{dims:service.name}** started traces itself: it was called directly instead of through its callers.\n\n**Impact:** Either something bypassed the entry point (security), or a caller lost trace context (broken traces).\n\n**First look:** Distributed Tracing filtered to root spans of {dims:service.name}: who called (client IP, user agent)? Playbook: broken traces.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-unexpected-entry.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
       },
       {
         "key": "team",
@@ -52,6 +56,14 @@
       {
         "key": "runbook",
         "value": "{{ .runbook }}"
+      },
+      {
+        "key": "dt.source_entity",
+        "value": "{dims:dt.entity.service}"
+      },
+      {
+        "key": "dt.smartscape_source.id",
+        "value": "{dims:dt.entity.service}"
       }
     ]
   }

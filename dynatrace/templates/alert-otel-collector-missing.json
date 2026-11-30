@@ -46,6 +46,10 @@
         "value": "OTel collector pods missing"
       },
       {
+        "key": "event.description",
+        "value": "**What:** Fewer OpenTelemetry collector pods are running than desired.\n\n**Impact:** Telemetry from some nodes or pipelines is not collected: dashboards and alerts may be blind.\n\n**First look:** **Overview (L0)** dashboard → Platform; kubectl -n observability get pods.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-otel-collector-missing.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
+      },
+      {
         "key": "team",
         "value": "{{ .team }}"
       },

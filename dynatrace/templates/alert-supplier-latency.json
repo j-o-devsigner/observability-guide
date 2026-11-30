@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "title": "Supplier {{ .supplier }} \u00b7 p95 latency above {{ .p95_ms }} ms",
+  "title": "Supplier {{ .supplier }} · p95 latency above {{ .p95_ms }} ms",
   "description": "p95 of {{ .supplier }} call duration above {{ .p95_ms }} ms for 5 of 10 minutes. Runbook: {{ .runbook }}",
   "source": "monaco",
   "analyzer": {
@@ -8,7 +8,7 @@
     "input": [
       {
         "key": "query",
-        "value": "fetch bizevents, from:-15m\n| filter event.type == \"supplier.call\" and supplier.name == \"{{ .supplier }}\"\n| makeTimeseries p95_ms = percentile(toDouble(duration_ms), 95), interval:1m\n| fields timeframe, interval, p95_ms"
+        "value": "fetch bizevents\n| filter event.type == \"supplier.call\" and supplier.name == \"{{ .supplier }}\"\n| makeTimeseries p95_ms = percentile(toDouble(duration_ms), 95), by:{ dt.entity.service, service.name }, interval:1m\n| fields timeframe, interval, dt.entity.service, service.name, p95_ms"
       },
       {
         "key": "threshold",
@@ -43,7 +43,11 @@
       },
       {
         "key": "event.name",
-        "value": "Supplier {{ .supplier }} is slow"
+        "value": "Supplier {{ .supplier }} is slow (calls from {dims:service.name})"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** p95 of calls from **{dims:service.name}** to supplier **{{ .supplier }}** is above {threshold} ms.\n\n**Impact:** Slower pages and timeouts in the calling service; may turn into errors.\n\n**First look:** **Service (L1)** dashboard → *{dims:service.name}* → section 4 (p95 per dependency) and 6. Large responses? Check `payload.size_bytes`.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-supplier-latency.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
       },
       {
         "key": "supplier",
@@ -56,6 +60,14 @@
       {
         "key": "runbook",
         "value": "{{ .runbook }}"
+      },
+      {
+        "key": "dt.source_entity",
+        "value": "{dims:dt.entity.service}"
+      },
+      {
+        "key": "dt.smartscape_source.id",
+        "value": "{dims:dt.entity.service}"
       }
     ]
   }

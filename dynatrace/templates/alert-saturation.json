@@ -46,6 +46,10 @@
         "value": "{{ .service }}: {{ .resource }} close to its limit"
       },
       {
+        "key": "event.description",
+        "value": "**What:** **{{ .service }}**: {{ .resource }} is above {threshold} % of its limit.\n\n**Impact:** Requests will queue or fail when the limit is reached.\n\n**First look:** **Service (L1)** dashboard → section 7 (resources) and the calling services.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-saturation.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
+      },
+      {
         "key": "team",
         "value": "{{ .team }}"
       },

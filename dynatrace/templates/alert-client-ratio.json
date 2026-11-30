@@ -6,12 +6,30 @@
   "analyzer": {
     "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
     "input": [
-      { "key": "query", "value": "fetch spans, from:-1h\n| filter service.name == \"{{ .service }}\" and transaction.is_root_span == true\n| makeTimeseries { total = count(), errors = countIf(transaction.is_failed == true) }, by:{ client.id }, interval:10m\n| fieldsAdd guarded_ratio = iCollectArray(if(errors[] >= {{ .min_errors }}, 100 * errors[] / total[], else: 0))\n| fields timeframe, interval, client.id, guarded_ratio" },
-      { "key": "threshold", "value": "{{ .ratio_pct }}" },
-      { "key": "alertCondition", "value": "ABOVE" },
-      { "key": "violatingSamples", "value": "1" },
-      { "key": "slidingWindow", "value": "3" },
-      { "key": "dealertingSamples", "value": "3" }
+      {
+        "key": "query",
+        "value": "fetch spans\n| filter service.name == \"{{ .service }}\" and transaction.is_root_span == true\n| makeTimeseries { total = count(), errors = countIf(transaction.is_failed == true) }, by:{ client.id, dt.entity.service, service.name }, interval:1m\n| fieldsAdd total_10m = arrayMovingSum(total, 10), errors_10m = arrayMovingSum(errors, 10)\n| fieldsAdd guarded_ratio = iCollectArray(if(errors_10m[] >= {{ .min_errors }}, 100 * errors_10m[] / total_10m[], else: 0))\n| fields timeframe, interval, dt.entity.service, service.name, client.id, guarded_ratio"
+      },
+      {
+        "key": "threshold",
+        "value": "{{ .ratio_pct }}"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "5"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "10"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "10"
+      }
     ]
   },
   "executionSettings": {
@@ -19,10 +37,34 @@
   },
   "eventTemplate": {
     "properties": [
-      { "key": "event.type", "value": "ERROR_EVENT" },
-      { "key": "event.name", "value": "{{ .service }}: a client sees too many errors" },
-      { "key": "team", "value": "{{ .team }}" },
-      { "key": "runbook", "value": "{{ .runbook }}" }
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "{dims:service.name}: a client sees too many errors"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** Client **{dims:client.id}** gets more than {threshold} % errors on **{dims:service.name}** (10-minute window), other clients may be fine.\n\n**Impact:** One customer / channel is broken; check if it is their input (4xx-like business errors) or us.\n\n**First look:** **Service (L1)** dashboard → *{dims:service.name}*: section 8 (per client), then section 5 filtered to that client.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-client-ratio.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      },
+      {
+        "key": "dt.source_entity",
+        "value": "{dims:dt.entity.service}"
+      },
+      {
+        "key": "dt.smartscape_source.id",
+        "value": "{dims:dt.entity.service}"
+      }
     ]
   }
 }

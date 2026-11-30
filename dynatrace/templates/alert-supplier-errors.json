@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "title": "Supplier {{ .supplier }} \u00b7 error rate above {{ .error_rate_pct }} %",
+  "title": "Supplier {{ .supplier }} · error rate above {{ .error_rate_pct }} %",
   "description": "Share of {{ .supplier }} calls that failed (5xx, timeouts, business errors inside HTTP 200) above {{ .error_rate_pct }} % for 5 of 10 minutes (minimum {{ .min_calls }} calls per minute). Runbook: {{ .runbook }}",
   "source": "monaco",
   "analyzer": {
@@ -8,7 +8,7 @@
     "input": [
       {
         "key": "query",
-        "value": "fetch bizevents, from:-15m\n| filter event.type == \"supplier.call\" and supplier.name == \"{{ .supplier }}\"\n| fieldsAdd bad = toLong(http.response.status_code) >= 500 or toLong(http.response.status_code) == 0 or coalesce(toBoolean(supplier.business_error), false)\n| makeTimeseries { calls = count(), errors = countIf(bad) }, interval:1m\n| fieldsAdd error_pct = if(calls[] >= {{ .min_calls }}, 100.0 * errors[] / calls[], else: 0)\n| fields timeframe, interval, error_pct"
+        "value": "fetch bizevents\n| filter event.type == \"supplier.call\" and supplier.name == \"{{ .supplier }}\"\n| fieldsAdd bad = toLong(http.response.status_code) >= 500 or toLong(http.response.status_code) == 0 or coalesce(toBoolean(supplier.business_error), false)\n| makeTimeseries { calls = count(), errors = countIf(bad) }, by:{ dt.entity.service, service.name }, interval:1m\n| fieldsAdd error_pct = if(calls[] >= {{ .min_calls }}, 100.0 * errors[] / calls[], else: 0)\n| fields timeframe, interval, dt.entity.service, service.name, error_pct"
       },
       {
         "key": "threshold",
@@ -43,7 +43,11 @@
       },
       {
         "key": "event.name",
-        "value": "Supplier {{ .supplier }} is failing"
+        "value": "Supplier {{ .supplier }} is failing (calls from {dims:service.name})"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** Calls from **{dims:service.name}** to supplier **{{ .supplier }}** fail above {threshold} % (5xx, timeouts, and business errors inside HTTP 200).\n\n**Impact:** Searches / bookings that depend on this supplier fail or return no results.\n\n**First look:** **Service (L1)** dashboard → *{dims:service.name}* → section 6 *Failed outgoing calls*: operation, error code from the body, request and response. **Overview (L0)** dashboard → Suppliers: is only this supplier failing?\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-supplier-errors.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
       },
       {
         "key": "supplier",
@@ -56,6 +60,14 @@
       {
         "key": "runbook",
         "value": "{{ .runbook }}"
+      },
+      {
+        "key": "dt.source_entity",
+        "value": "{dims:dt.entity.service}"
+      },
+      {
+        "key": "dt.smartscape_source.id",
+        "value": "{dims:dt.entity.service}"
       }
     ]
   }

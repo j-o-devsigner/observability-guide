@@ -46,6 +46,10 @@
         "value": "OTel collector export failing"
       },
       {
+        "key": "event.description",
+        "value": "**What:** A collector fails to export to Dynatrace.\n\n**Impact:** Telemetry is being lost now.\n\n**First look:** Collector logs (exporter errors: auth, 4xx, network).\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-otel-send-failed.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
+      },
+      {
         "key": "team",
         "value": "{{ .team }}"
       },

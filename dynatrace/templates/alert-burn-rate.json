@@ -6,12 +6,30 @@
   "analyzer": {
     "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
     "input": [
-      { "key": "query", "value": "fetch spans, from:-1h\n| filter service.name == \"{{ .service }}\" and transaction.is_root_span == true\n| makeTimeseries { total = count(), bad = countIf(transaction.is_failed == true) }, interval:5m\n| fieldsAdd burn_rate = (bad[] / total[]) / (1 - {{ .target }} / 100)\n| fields timeframe, interval, burn_rate" },
-      { "key": "threshold", "value": "{{ .threshold }}" },
-      { "key": "alertCondition", "value": "ABOVE" },
-      { "key": "violatingSamples", "value": "3" },
-      { "key": "slidingWindow", "value": "5" },
-      { "key": "dealertingSamples", "value": "5" }
+      {
+        "key": "query",
+        "value": "fetch spans\n| filter service.name == \"{{ .service }}\" and transaction.is_root_span == true\n| makeTimeseries { total = count(), bad = countIf(transaction.is_failed == true) }, by:{ dt.entity.service, service.name }, interval:1m\n| fieldsAdd total_5m = arrayMovingSum(total, 5), bad_5m = arrayMovingSum(bad, 5)\n| fieldsAdd burn_rate = (bad_5m[] / total_5m[]) / (1 - {{ .target }} / 100)\n| fields timeframe, interval, dt.entity.service, service.name, burn_rate"
+      },
+      {
+        "key": "threshold",
+        "value": "{{ .threshold }}"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "3"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "5"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "5"
+      }
     ]
   },
   "executionSettings": {
@@ -19,10 +37,34 @@
   },
   "eventTemplate": {
     "properties": [
-      { "key": "event.type", "value": "ERROR_EVENT" },
-      { "key": "event.name", "value": "{{ .service }} is burning its error budget" },
-      { "key": "team", "value": "{{ .team }}" },
-      { "key": "runbook", "value": "{{ .runbook }}" }
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "{dims:service.name} is burning its error budget"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** Failed requests on **{dims:service.name}** are consuming the error budget at more than {threshold}× the sustainable rate (5-minute window).\n\n**Impact:** Users of this service see errors now; at this rate the monthly budget is gone within days.\n\n**First look:** **Service (L1)** dashboard → service *{dims:service.name}*: section 3 (which endpoint), 4 (which dependency fails), 5 (request and response of failed calls), 7 (did a new version start?).\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-burn-rate.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      },
+      {
+        "key": "dt.source_entity",
+        "value": "{dims:dt.entity.service}"
+      },
+      {
+        "key": "dt.smartscape_source.id",
+        "value": "{dims:dt.entity.service}"
+      }
     ]
   }
 }

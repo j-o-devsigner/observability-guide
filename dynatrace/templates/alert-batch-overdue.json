@@ -8,7 +8,7 @@
     "input": [
       {
         "key": "query",
-        "value": "timeseries last_success = max({{ .success_metric }}), filter: service.name == \"{{ .service }}\", interval:15m\n| fieldsAdd hours_since = iCollectArray((unixSecondsFromTimestamp(now()) - last_success[]) / 3600)\n| fields timeframe, interval, hours_since"
+        "value": "timeseries last_success = max({{ .success_metric }}), filter: service.name == \"{{ .service }}\", interval:1m\n| fieldsAdd hours_since = iCollectArray((unixSecondsFromTimestamp(now()) - last_success[]) / 3600)\n| fields timeframe, interval, hours_since"
       },
       {
         "key": "threshold",
@@ -24,7 +24,7 @@
       },
       {
         "key": "slidingWindow",
-        "value": "1"
+        "value": "2"
       },
       {
         "key": "dealertingSamples",
@@ -44,6 +44,10 @@
       {
         "key": "event.name",
         "value": "{{ .service }}: batch overdue"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** **{{ .service }}** has not completed successfully for more than {threshold} h.\n\n**Impact:** Whatever the batch produces (reports, billing…) is stale.\n\n**First look:** CronJob history and logs of the last runs.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-batch-overdue.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
       },
       {
         "key": "team",

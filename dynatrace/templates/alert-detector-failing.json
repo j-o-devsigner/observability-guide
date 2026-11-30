@@ -1,0 +1,62 @@
+{
+  "enabled": true,
+  "title": "{{ .name }}",
+  "description": "An alert detector failed to execute. Dynatrace keeps a broken detector 'enabled' but stops running it after repeated failures, so the alert it implements is silently dead. Find it: fetch dt.system.events | filter event.kind == \"ANALYZER_EXECUTION_EVENT\" and dt.analyzer.result_status == \"FAILED\". Runbook: {{ .runbook }}",
+  "source": "monaco",
+  "analyzer": {
+    "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+    "input": [
+      {
+        "key": "query",
+        "value": "fetch dt.system.events\n| filter event.kind == \"ANALYZER_EXECUTION_EVENT\" and dt.task.group == \"builtin:davis.anomaly-detectors\" and dt.analyzer.result_status == \"FAILED\"\n| makeTimeseries failed = count(), interval:1m"
+      },
+      {
+        "key": "threshold",
+        "value": "0"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "1"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "5"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "5"
+      }
+    ]
+  },
+  "executionSettings": {
+    "queryOffset": 2
+  },
+  "eventTemplate": {
+    "properties": [
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "An alert detector is failing (alerting is partly blind)"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** An alert detector failed to run.\n\n**Impact:** The alert it implements is silently blind: Dynatrace stops running a detector after repeated failures.\n\n**First look:** fetch dt.system.events | filter event.kind == \"ANALYZER_EXECUTION_EVENT\" and dt.analyzer.result_status == \"FAILED\" → dt.task.name and dt.analyzer.error_messages. Validate with check_alerts.py.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-detector-failing.json`, generated from the catalog / service file. Owner team: `platform-observability`."
+      },
+      {
+        "key": "team",
+        "value": "platform-observability"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      }
+    ]
+  }
+}

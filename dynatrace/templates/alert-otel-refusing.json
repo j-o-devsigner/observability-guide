@@ -46,6 +46,10 @@
         "value": "OTel collector refusing data"
       },
       {
+        "key": "event.description",
+        "value": "**What:** A collector refuses incoming telemetry (memory limiter).\n\n**Impact:** Agents retry from disk; if it lasts, data is lost.\n\n**First look:** Collector memory and limits; scale the gateways.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-otel-refusing.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
+      },
+      {
         "key": "team",
         "value": "{{ .team }}"
       },

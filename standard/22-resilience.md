@@ -54,6 +54,18 @@ Principles of Chaos Engineering: define **steady state** as a measurable output 
 
 The aks-observability lab already ran these patterns: pod kill, DB latency, RabbitMQ outage, OOM, pipeline cut-offs, log-loss during a backend outage. Its results are in [17](17-dynatrace-integration.md#what-the-lab-measured-aks-observability-2026-10). Template: [framework/game-day-template.md](../framework/game-day-template.md).
 
+### Example: supplier errors inside HTTP 200 (reference lab, 2026-11-30)
+
+| | |
+|---|---|
+| Injection | Sabre answers 35 % of calls `200 OK` with `<Errors>` in the SOAP body |
+| Diagnosis | ✅ ~1 min, two dashboard views: supplier, operation, error code, response body, trace. Dynatrace also recorded the cause on its own (Kubernetes "deployment spec change" event, 20 s after the change) |
+| HTTP-based signals | Unchanged, as predicted: only body-level error codes saw it |
+| Alert | ❌ **never fired**: 10 of 21 detectors had been rejected by Dynatrace and silently stopped ([11](11-alerting.md#a-broken-alert-stays-enabled-game-day-2026-11-30)). Fixed, validated with the analyzer API, problem opened 2 min after redeploy |
+| Also found | SLO targets (99.9 %) far stricter than the lab's injected error rate (≈ 5 %): alerts that would always fire |
+
+The most valuable game-day result is usually not "it worked" but the gap nobody knew about.
+
 ## Progressive delivery: limit the blast radius of changes
 
 | Technique | How | Signal that decides |

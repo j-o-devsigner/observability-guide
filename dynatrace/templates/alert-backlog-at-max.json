@@ -8,7 +8,7 @@
     "input": [
       {
         "key": "query",
-        "value": "timeseries { backlog = max({{ .ready_metric }}, filter: {{ .ready_filter }}), consumers = max({{ .consumers_metric }}) }, filter: {{ .queue_dim }} == \"{{ .queue }}\", interval:5m\n| fieldsAdd growing_at_max = iCollectArray(if(consumers[] >= {{ .max_consumers }} and backlog[] > backlog[-1], 1, else: 0))\n| fields timeframe, interval, growing_at_max"
+        "value": "timeseries { backlog = max({{ .ready_metric }}, filter: {{ .ready_filter }}), consumers = max({{ .consumers_metric }}) }, filter: {{ .queue_dim }} == \"{{ .queue }}\", interval:1m\n| fieldsAdd growing_at_max = iCollectArray(if(consumers[] >= {{ .max_consumers }} and backlog[] > backlog[-1], 1, else: 0))\n| fields timeframe, interval, growing_at_max"
       },
       {
         "key": "threshold",
@@ -44,6 +44,10 @@
       {
         "key": "event.name",
         "value": "{{ .service }}: backlog grows at max consumers"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** **{{ .queue }}** keeps growing although {{ .service }} runs at max consumers.\n\n**Impact:** Processing cannot keep up; delay will grow until load drops.\n\n**First look:** Consumer latency per dependency; raise max consumers or fix the slow dependency.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-backlog-at-max.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
       },
       {
         "key": "team",

@@ -46,6 +46,10 @@
         "value": "{{ .service }}: messages wait too long in {{ .queue }}"
       },
       {
+        "key": "event.description",
+        "value": "**What:** Messages wait more than {threshold} s in **{{ .queue }}** before **{{ .service }}** processes them.\n\n**Impact:** Work is delayed (orders, emails…); the backlog grows.\n\n**First look:** Consumer errors and throughput in the Service dashboard; scale consumers or find the slow dependency.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-queue-wait.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
+      },
+      {
         "key": "team",
         "value": "{{ .team }}"
       },

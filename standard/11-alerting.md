@@ -138,6 +138,41 @@ Compare the error ratio with the error budget instead of a fixed %. Details, mul
 | 8 | **One notification per incident**: Davis problem grouping + one Workflow per team |
 | 9 | **Test it**: inject the failure, see the problem open and close |
 | 10 | **Review regularly**: never fires or always fires → fix or delete |
+| 11 | **Prove Dynatrace runs it**, not just that the rule logic is right (see below) |
+
+### A broken alert stays "enabled" (game day, 2026-11-30)
+
+In the reference lab a game day found **10 of 21 custom alerts silently dead**. Dynatrace had rejected their queries
+at run time, kept them `enabled: true` in the settings, and stopped executing them after repeated failures. Nothing
+fired, nothing complained. Offline replays of the rules had passed.
+
+| Rule (Davis anomaly detectors, observed) | Error when broken |
+|---|---|
+| No `from:` / `to:` in the query: the detector sets the timeframe | "Query re-writes timeframe" |
+| **1-minute interval** (`interval:1m`); for longer windows use `arrayMovingSum(x, 5)` over 1-minute buckets | "Query does not return 1-minute interval" (detectors with 5m/10m intervals ran for days, then started failing) |
+| `dealertingSamples` ≤ `slidingWindow` | Rejected on save |
+
+| Guard | How |
+|---|---|
+| Before deploy | Run every rendered alert through the Davis analyzer API (`/platform/davis/analyzers/v1/analyzers/…StaticThresholdAnomalyDetectionAnalyzer:execute`, scope `davis:analyzers:execute`): it returns errors and a "Simulated alert" annotation if the alert would fire now. Script: `dynatrace/check_alerts.py` |
+| In production | A meta-alert on `fetch dt.system.events \| filter event.kind == "ANALYZER_EXECUTION_EVENT" and dt.analyzer.result_status == "FAILED"` (template `alert-detector-failing`) |
+| Game day | Inject the failure and wait for the **problem**, not a query result |
+
+### What every problem must carry (tested in the reference lab)
+
+A custom alert without an entity opens a problem on **"Environment"**: no topology, no related changes, nothing that
+tells the on-call engineer where to look. Two rules fix it:
+
+| Rule | How (Davis anomaly detector) |
+|---|---|
+| **Attach the entity** | Group the query by the entity and keep it to the end: `makeTimeseries …, by:{ dt.entity.service, service.name }`, and the last `fields` must still include both. Event properties `dt.source_entity` and `dt.smartscape_source.id` = `{dims:dt.entity.service}`. Result: affected **Service inventory**, related namespace and cluster, entity tags. For supplier alerts, attach the **calling** service (copy `dt.entity.service` onto the business event in OpenPipeline) |
+| **Write the description for 3 a.m.** | `event.description` (Markdown, rendered in the problem) with five parts: **What** (with `{dims:service.name}`, `{threshold}`), **Impact**, **First look** (dashboard + which sections), **Runbook**, **Automated by** (template, source file, owner team) |
+
+| Pitfall found | Effect |
+|---|---|
+| A final `\| fields timeframe, interval, value` drops the dimension | `{dims:…}` stays as literal text in the title, entity falls back to Environment. `check_alerts.py` now fails on it |
+| Changing an alert's dimensions (or deleting a detector) while its problem is open | The old problem has nothing left to close it: close it by hand or via the problems API, and change alerts outside incidents |
+| A ratio threshold on a low-volume dependency (10 calls/min, threshold 8 %) | One error = 10 %: fires on noise; raise `min_calls` or use a longer window |
 
 ## 7. Cleaning up a noisy alert set
 

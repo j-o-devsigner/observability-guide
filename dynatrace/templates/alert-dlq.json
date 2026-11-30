@@ -8,7 +8,7 @@
     "input": [
       {
         "key": "query",
-        "value": "timeseries dlq = max({{ .ready_metric }}, filter: {{ .ready_filter }}), filter: {{ .queue_dim }} == \"{{ .dlq_queue }}\", interval:5m"
+        "value": "timeseries dlq = max({{ .ready_metric }}, filter: {{ .ready_filter }}), filter: {{ .queue_dim }} == \"{{ .dlq_queue }}\", interval:1m"
       },
       {
         "key": "threshold",
@@ -24,7 +24,7 @@
       },
       {
         "key": "slidingWindow",
-        "value": "1"
+        "value": "3"
       },
       {
         "key": "dealertingSamples",
@@ -44,6 +44,10 @@
       {
         "key": "event.name",
         "value": "{{ .service }}: messages landed in {{ .dlq_queue }}"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** Messages landed in dead-letter queue **{{ .dlq_queue }}**.\n\n**Impact:** Those messages were not processed and will not be retried automatically.\n\n**First look:** Error logs of {{ .service }} at the time; inspect and replay the messages.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-dlq.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
       },
       {
         "key": "team",

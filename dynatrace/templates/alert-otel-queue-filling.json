@@ -46,6 +46,10 @@
         "value": "OTel collector queue filling"
       },
       {
+        "key": "event.description",
+        "value": "**What:** A collector export queue is above 80 %.\n\n**Impact:** Dynatrace is slow or unreachable; data will be dropped when the queue is full.\n\n**First look:** Export failures and Dynatrace ingest status.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-otel-queue-filling.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
+      },
+      {
         "key": "team",
         "value": "{{ .team }}"
       },

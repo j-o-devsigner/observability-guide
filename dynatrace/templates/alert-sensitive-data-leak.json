@@ -8,7 +8,7 @@
     "input": [
       {
         "key": "query",
-        "value": "fetch logs, from:-15m\n| filter k8s.cluster.name == \"{{ .cluster }}\"\n| filter matchesPattern(content, \"LD ('cvv'|'cvc'|'CVV'|'CVC'|'SeriesCode'|'securityCode'|'SecurityCode') ('\\\":\\\"'|'='|'=\\\"'|': ') DIGIT{3,4} LD\") or (contains(lower(content), \"card\") and (matchesPattern(content, \"LD DIGIT{13,19} LD\") or matchesPattern(content, \"LD DIGIT{4} ' ' DIGIT{4} ' ' DIGIT{4} ' ' DIGIT{4} LD\")))\n| makeTimeseries leaks = count(), interval:1m"
+        "value": "fetch logs\n| filter k8s.cluster.name == \"{{ .cluster }}\"\n| filter matchesPattern(content, \"LD ('cvv'|'cvc'|'CVV'|'CVC'|'SeriesCode'|'securityCode'|'SecurityCode') ('\\\":\\\"'|'='|'=\\\"'|': ') DIGIT{3,4} LD\") or (contains(lower(content), \"card\") and (matchesPattern(content, \"LD DIGIT{13,19} LD\") or matchesPattern(content, \"LD DIGIT{4} ' ' DIGIT{4} ' ' DIGIT{4} ' ' DIGIT{4} LD\")))\n| makeTimeseries leaks = count(), interval:1m"
       },
       {
         "key": "threshold",
@@ -44,6 +44,10 @@
       {
         "key": "event.name",
         "value": "Sensitive data (card / CVV) found in logs"
+      },
+      {
+        "key": "event.description",
+        "value": "**What:** A card number or card validation code was found in stored logs.\n\n**Impact:** Compliance incident (PCI DSS): data that must not be stored is in Grail.\n\n**First look:** Find the record (query in the alert), the service and the field; fix masking; delete the records (Grail deletion API); notify security.\n\n**Runbook:** {{ .runbook }}\n\n**Automated by:** platform observability as code: Monaco template `alert-sensitive-data-leak.json`, generated from the catalog / service file. Owner team: `{{ .team }}`."
       },
       {
         "key": "team",

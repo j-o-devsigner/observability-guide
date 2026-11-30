@@ -38,3 +38,14 @@ configs:
       name: Sensitive data in logs
       template: ../templates/alert-sensitive-data-leak.json
       parameters: { cluster: prod-aks-01, team: platform-observability, runbook: https://wiki.example/runbooks/sensitive-data }
+  # Watches the other detectors: a detector Dynatrace rejects stays "enabled" but stops running (game day, 22-resilience).
+  - id: detector-failing
+    type:
+      settings:
+        schema: builtin:davis.anomaly-detectors
+        scope: environment
+    config:
+      name: "Alerting · a detector is failing"
+      template: ../templates/alert-detector-failing.json
+      parameters:
+        runbook: https://docs.dynatrace.com/docs/dynatrace-intelligence/anomaly-detection/anomaly-detection-configuration
