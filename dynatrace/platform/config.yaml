@@ -32,3 +32,9 @@ configs:
       name: OTel collectors · export failing (log records)
       template: ../templates/alert-otel-send-failed.json
       parameters: { cluster: prod-aks-01, team: platform-observability, runbook: https://wiki.example/runbooks/otel-collector, signal: log_records }
+  - id: sensitive-data-leak
+    type: { settings: { schema: builtin:davis.anomaly-detectors, scope: environment } }
+    config:
+      name: Sensitive data in logs
+      template: ../templates/alert-sensitive-data-leak.json
+      parameters: { cluster: prod-aks-01, team: platform-observability, runbook: https://wiki.example/runbooks/sensitive-data }

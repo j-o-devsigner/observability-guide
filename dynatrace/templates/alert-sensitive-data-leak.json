@@ -1,0 +1,58 @@
+{
+  "enabled": true,
+  "title": "Sensitive data in logs ({{ .cluster }})",
+  "description": "A card validation code or an unmasked card number reached Dynatrace, past the in-process masking and the gateway redaction (PCI DSS: validation codes must never be stored). Find the source with the query, fix it, and purge the records. Runbook: {{ .runbook }}",
+  "source": "monaco",
+  "analyzer": {
+    "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+    "input": [
+      {
+        "key": "query",
+        "value": "fetch logs, from:-15m\n| filter k8s.cluster.name == \"{{ .cluster }}\"\n| filter matchesPattern(content, \"LD ('cvv'|'cvc'|'CVV'|'CVC'|'SeriesCode'|'securityCode'|'SecurityCode') ('\\\":\\\"'|'='|'=\\\"'|': ') DIGIT{3,4} LD\") or (contains(lower(content), \"card\") and (matchesPattern(content, \"LD DIGIT{13,19} LD\") or matchesPattern(content, \"LD DIGIT{4} ' ' DIGIT{4} ' ' DIGIT{4} ' ' DIGIT{4} LD\")))\n| makeTimeseries leaks = count(), interval:1m"
+      },
+      {
+        "key": "threshold",
+        "value": "0"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "1"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "5"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "5"
+      }
+    ]
+  },
+  "executionSettings": {
+    "queryOffset": 2
+  },
+  "eventTemplate": {
+    "properties": [
+      {
+        "key": "event.type",
+        "value": "CUSTOM_ALERT"
+      },
+      {
+        "key": "event.name",
+        "value": "Sensitive data (card / CVV) found in logs"
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      }
+    ]
+  }
+}
