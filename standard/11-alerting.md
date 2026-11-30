@@ -119,6 +119,10 @@ Compare the error ratio with the error budget instead of a fixed %. Details, mul
 | Avg order price below goal | Business ratio, long window | Custom alert on business events | Business owner |
 | No orders at all | Absence | Custom alert (business hours) | Page |
 | CPU high | **Don't alert** (cause) | Dashboard | – |
+| Supplier failing (Sabre, Hotelbeds, payment gateway) | Ratio + min calls per supplier; **5xx, timeouts and business errors inside HTTP 200** | Custom alert on `supplier.call` business events ([24](24-payload-capture.md)), thresholds per supplier in its catalog profile | Page / Ticket by supplier tier |
+| Supplier slow | p95 per supplier above the contract | Custom alert on `supplier.call` | Ticket |
+| Internal service called directly (bypassed entry point, lost context) | Count of trace roots on a service that never starts traces | Custom alert (`alert-unexpected-entry`), [broken traces](../playbooks/broken-traces.md) | Ticket / security |
+| Card number or CVV reached the logs | Count > 0 | Custom alert (`alert-sensitive-data-leak`) | Page (compliance) |
 
 ## 6. Rules for every alert
 

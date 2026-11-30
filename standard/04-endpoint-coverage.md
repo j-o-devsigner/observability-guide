@@ -78,10 +78,24 @@ onto every request is to let auto-instrumentation **capture request headers** an
 |---|---|---|
 | Callers send context as headers | Frontend, partner, gateway | `X-Client-Id: acme-retail`, `X-Channel: mobile` |
 | Agent records them on the server span | `Instrumentation` CR / env | `OTEL_DOTNET_AUTO_TRACES_ASPNETCORE_INSTRUMENTATION_CAPTURE_REQUEST_HEADERS=X-Client-Id,X-Channel` → `http.request.header.x-client-id` |
-| Gateway renames to the standard name | `transform` processor | `client.id`, `client.channel`; the raw header attribute is deleted |
+| Gateway renames to the standard name | `transform` processor | `client.id`, `client.channel`; keep the raw `http.request.header.*` too (what the caller actually sent) |
 | Dynatrace keeps it | Attribute capturing ("allow all" + block list, or add to the allow list) | Per-client RED, per-client error alert ([11](11-alerting.md)) |
 
 Never capture credential headers (`Authorization`, `Cookie`); the gateway's redaction deletes them anyway. Lab result
 (2026-11-28): per-client requests, errors and p95 on the service dashboard with zero code changes. To carry the client
-to downstream services, propagate it as baggage (next step).
+to downstream services, propagate it as baggage (below).
+
+### Business context on every downstream service, still without code
+
+| Where the value is | Zero code? | How (tested in the reference lab) |
+|---|---|---|
+| Request header | ✅ | Header capture + rename (above) |
+| Context for **all downstream services** | ✅ | The **edge** sends `baggage: client.id=…,client.channel=…`; every OTel SDK forwards it on outgoing calls; every service captures the `baggage` header like any header; the gateway parses it into `client.id`. Lab: on 100 % of web, orders-api and inventory transactions. A queue consumer gets no HTTP header (its span links to the producer) |
+| URL route or query string | ✅ | Gateway `ExtractPatterns`, one statement per route: `^/stock/(?P<sku>[^/?]+)$` → `order.product` |
+| Namespace / team / product / cost center | ✅ | Catalog labels → agent ([18](18-automation-and-scale.md)) |
+| A value the app already logs | ✅ | Structured log fields become attributes ([05](05-logging-standard.md)) |
+| A value only in the JSON body | ❌ | One line: `Activity.Current?.SetTag("order.amount", total)` (no package; a no-op without the agent), or the payload library ([24](24-payload-capture.md)) |
+
+Security: the edge must **overwrite** any `baggage` and `traceparent` coming from the internet (untrusted input), except the
+headers your own RUM JavaScript adds on API calls.
 

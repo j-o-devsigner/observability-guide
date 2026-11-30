@@ -20,6 +20,39 @@
 
 Rules ⚠️: L0 fits on one screen; **L1 is one template with a `service` variable** for every service; every alert links to L1 with the variables filled in.
 
+### 1,000 services: two dashboards, not 1,000
+
+| Option | Verdict |
+|---|---|
+| One dashboard per service (even generated) | ❌ Every template change = 1,000 updates and 1,000 chances to drift; permissions per object; nobody finds the right one |
+| One dashboard with a 1,000-entry dropdown | ❌ Unusable list |
+| **L0 overview without a dropdown** (honeycomb + worst-first tables scale to any number) **+ L1 template with cascading variables** (`team` → `service`, from the catalog's `team` attribute on every signal) | ✅ |
+
+### Discover, don't declare
+
+Nobody should list a service's endpoints or dependencies for a dashboard: the traces already know them. The reference
+template (`dynatrace/shared/dashboard-service.json`) builds every section from the telemetry:
+
+| Section | Discovered from |
+|---|---|
+| Endpoints | Entry spans: `coalesce(endpoint.name, http.route, messaging.destination.name)` |
+| Dependencies | Outgoing spans, classified: **database** (any `db.*` field; newer conventions use `db.system.name`, not `db.system`), **queue** (`messaging.*` or producer span), **internal service** (short host, `*.svc`, `*.cluster.local`), **external** (any other host = suppliers) |
+| Who calls this service | Other services' client spans whose `server.address` is this service |
+| Failed incoming requests / failed outgoing calls | Payload records paired by span ID: request and response body side by side ([24](24-payload-capture.md)) |
+
+Lab example (orders-api, no configuration): postgres (database, p95 2 ms), supplier (external, p95 140 ms, 4.7 % failed),
+inventory (internal, p95 944 ms: the reason orders-api's p95 was 1.2 s), rabbitmq (queue); caller: web.
+
+### Lessons from building them as code
+
+| Lesson | Rule |
+|---|---|
+| A dashboard written in the old document format (`version: 1`) was converted on import and the variable lost its query | Write the current format (`version: 21`, variables `version: 2` with `input` and `defaultValue`); copy a ready-made dashboard's structure |
+| A trace ID as a variable is not a useful filter | Put trace IDs in table columns; investigate one trace in Distributed Tracing |
+| Section headers as markdown tiles, numbered by the question they answer | Readers scan, they don't read top to bottom |
+| Long values (bodies) in tables | First 3 KB (`substring`), full value in the trace's Logs tab |
+| `duration / 1000000` then `round()` returns null | Convert first: `toDouble(percentile(duration, 95)) / 1000000` |
+
 ### Dashboards by audience
 
 | Audience | Dashboard | Refresh | Time range |

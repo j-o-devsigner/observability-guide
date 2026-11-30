@@ -1,0 +1,345 @@
+{
+  "version": 21,
+  "variables": [],
+  "tiles": {
+    "1": {
+      "type": "markdown",
+      "title": "",
+      "content": "## Overview · everything at a glance\nAll services, worst first. **Red** = error rate ≥ 5 %, **orange** ≥ 1 %. For one service: open **Service** and pick team → service. Everything below is discovered from the telemetry."
+    },
+    "2": {
+      "type": "data",
+      "title": "Services reporting",
+      "query": "fetch spans\n| filter transaction.is_root_span == true and isNotNull(service.name)\n| summarize value = countDistinct(service.name)",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "labelMode": "none",
+          "label": "Services reporting",
+          "recordField": "value",
+          "sparklineSettings": {
+            "isVisible": false
+          },
+          "trend": {
+            "isVisible": false
+          }
+        }
+      }
+    },
+    "3": {
+      "type": "data",
+      "title": "Requests",
+      "query": "fetch spans\n| filter transaction.is_root_span == true and isNotNull(service.name)\n| summarize value = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "labelMode": "none",
+          "label": "Requests",
+          "recordField": "value",
+          "sparklineSettings": {
+            "isVisible": false
+          },
+          "trend": {
+            "isVisible": false
+          }
+        }
+      }
+    },
+    "4": {
+      "type": "data",
+      "title": "Error rate %",
+      "query": "fetch spans\n| filter transaction.is_root_span == true and isNotNull(service.name)\n| summarize value = round(100.0 * countIf(transaction.is_failed == true) / count(), decimals: 2)",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "labelMode": "none",
+          "label": "Error rate %",
+          "recordField": "value",
+          "sparklineSettings": {
+            "isVisible": false
+          },
+          "trend": {
+            "isVisible": false
+          }
+        }
+      }
+    },
+    "5": {
+      "type": "data",
+      "title": "Services above 5 % errors",
+      "query": "fetch spans\n| filter transaction.is_root_span == true and isNotNull(service.name)\n| summarize e = countIf(transaction.is_failed == true), n = count(), by:{ service.name }\n| filter 100.0 * e / n >= 5\n| summarize value = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "labelMode": "none",
+          "label": "Services above 5 % errors",
+          "recordField": "value",
+          "sparklineSettings": {
+            "isVisible": false
+          },
+          "trend": {
+            "isVisible": false
+          }
+        }
+      }
+    },
+    "6": {
+      "type": "data",
+      "title": "Open problems",
+      "query": "fetch dt.davis.problems\n| filter event.status == \"ACTIVE\"\n| summarize value = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "labelMode": "none",
+          "label": "Open problems",
+          "recordField": "value",
+          "sparklineSettings": {
+            "isVisible": false
+          },
+          "trend": {
+            "isVisible": false
+          }
+        }
+      }
+    },
+    "7": {
+      "type": "data",
+      "title": "Services by error rate",
+      "query": "fetch spans\n| filter transaction.is_root_span == true and isNotNull(service.name)\n| summarize requests = count(), errors = countIf(transaction.is_failed == true), by:{ service.name, team }\n| fieldsAdd error_pct = round(100.0 * errors / requests, decimals: 2)",
+      "visualization": "honeycomb",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "honeycomb": {
+          "dataMappings": {
+            "value": "error_pct"
+          },
+          "displayedFields": [
+            "service.name"
+          ]
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "comparator": ">=",
+              "value": 5,
+              "field": "error_pct",
+              "colorMode": "custom-color",
+              "customColor": {
+                "Default": "#c62239"
+              }
+            },
+            {
+              "comparator": ">=",
+              "value": 1,
+              "field": "error_pct",
+              "colorMode": "custom-color",
+              "customColor": {
+                "Default": "#e8a33d"
+              }
+            },
+            {
+              "comparator": "<",
+              "value": 1,
+              "field": "error_pct",
+              "colorMode": "custom-color",
+              "customColor": {
+                "Default": "#2ab06f"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "8": {
+      "type": "data",
+      "title": "All services, worst first",
+      "query": "fetch spans\n| filter transaction.is_root_span == true and isNotNull(service.name)\n| summarize requests = count(), errors = countIf(transaction.is_failed == true),\n    p95_ms = toDouble(percentile(duration, 95)) / 1000000, by:{ team, service.name }\n| fieldsAdd error_pct = round(100.0 * errors / requests, decimals: 2), p95_ms = round(p95_ms)\n| fields team, service.name, requests, errors, error_pct, p95_ms\n| sort error_pct desc, requests desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false
+      }
+    },
+    "9": {
+      "type": "markdown",
+      "title": "",
+      "content": "### Where it hurts"
+    },
+    "10": {
+      "type": "data",
+      "title": "Worst endpoints (all services)",
+      "query": "fetch spans\n| filter transaction.is_root_span == true and isNotNull(service.name)\n| fieldsAdd endpoint = coalesce(endpoint.name, http.route, messaging.destination.name, span.name)\n| summarize requests = count(), errors = countIf(transaction.is_failed == true), p95_ms = toDouble(percentile(duration, 95)) / 1000000,\n    by:{ service.name, endpoint }\n| fieldsAdd error_pct = round(100.0 * errors / requests, decimals: 2), p95_ms = round(p95_ms)\n| filter errors > 0\n| sort errors desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false
+      }
+    },
+    "11": {
+      "type": "data",
+      "title": "Failing dependencies (all services)",
+      "query": "fetch spans\n| filter span.kind == \"client\" or span.kind == \"producer\"\n| fieldsAdd host = coalesce(server.address, \"unknown\"),\n    is_db = isNotNull(db.system) or isNotNull(db.system.name) or isNotNull(db.namespace) or isNotNull(db.query.text) or isNotNull(db.statement),\n    is_queue = isNotNull(messaging.system) or span.kind == \"producer\"\n| fieldsAdd dependency_type = if(is_db, \"database\", else: if(is_queue, \"queue\",\n      else: if(not contains(host, \".\") or endsWith(host, \".svc\") or endsWith(host, \".cluster.local\"), \"internal service\", else: \"external\"))),\n    dependency = if(is_queue, concat(coalesce(messaging.system, \"queue\"), \" · \", coalesce(messaging.destination.name, host)), else: host),\n    failed = span.status_code == \"error\" or toLong(http.response.status_code) >= 500\n| summarize calls = count(), failed = countIf(failed), p95_ms = toDouble(percentile(duration, 95)) / 1000000,\n    by:{ dependency_type, dependency }\n| fieldsAdd failed_pct = round(100.0 * failed / calls, decimals: 2), p95_ms = round(p95_ms)\n| filter failed > 0\n| sort failed_pct desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false
+      }
+    },
+    "12": {
+      "type": "data",
+      "title": "Suppliers",
+      "query": "fetch bizevents\n| filter event.type == \"supplier.call\"\n| fieldsAdd bad = toLong(http.response.status_code) >= 500 or toLong(http.response.status_code) == 0 or coalesce(toBoolean(supplier.business_error), false)\n| summarize calls = count(), errors = countIf(bad), business_errors = countIf(coalesce(toBoolean(supplier.business_error), false)),\n    p95_ms = percentile(toDouble(duration_ms), 95), by:{ supplier.name }\n| fieldsAdd error_pct = round(100.0 * errors / calls, decimals: 2), p95_ms = round(p95_ms)\n| sort error_pct desc",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false
+      }
+    },
+    "13": {
+      "type": "data",
+      "title": "Open problems",
+      "query": "fetch dt.davis.problems\n| filter event.status == \"ACTIVE\"\n| fields event.start, display_id, event.name, event.category, affected_entity_ids\n| sort event.start desc\n| limit 20",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false
+      }
+    },
+    "14": {
+      "type": "markdown",
+      "title": "",
+      "content": "### Platform"
+    },
+    "15": {
+      "type": "data",
+      "title": "Collector pods (running / desired)",
+      "query": "timeseries { desired = avg(dt.kubernetes.workload.pods_desired), running = sum(dt.kubernetes.pods, filter: pod_status == \"Running\") },\n    by:{ k8s.cluster.name, k8s.workload.name }, filter: contains(k8s.workload.name, \"collector\")\n| fieldsAdd desired = arrayLast(desired), running = arrayLast(running)\n| fields k8s.cluster.name, k8s.workload.name, running, desired",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false
+      }
+    },
+    "16": {
+      "type": "data",
+      "title": "Telemetry refused or failed (collectors)",
+      "query": "timeseries { refused = sum(otelcol_receiver_refused_spans), refused_logs = sum(otelcol_receiver_refused_log_records) }, by:{ k8s.cluster.name }\n| fieldsAdd refused = arraySum(refused) + arraySum(refused_logs)\n| fields k8s.cluster.name, refused",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false
+      }
+    },
+    "17": {
+      "type": "data",
+      "title": "Releases running",
+      "query": "fetch spans\n| filter transaction.is_root_span == true and isNotNull(service.name)\n| summarize requests = count(), first_seen = min(start_time), by:{ service.name, service.version }\n| sort first_seen desc\n| limit 30",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false
+      }
+    }
+  },
+  "layouts": {
+    "1": {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 2
+    },
+    "2": {
+      "x": 0,
+      "y": 2,
+      "w": 5,
+      "h": 3
+    },
+    "3": {
+      "x": 5,
+      "y": 2,
+      "w": 5,
+      "h": 3
+    },
+    "4": {
+      "x": 10,
+      "y": 2,
+      "w": 5,
+      "h": 3
+    },
+    "5": {
+      "x": 15,
+      "y": 2,
+      "w": 5,
+      "h": 3
+    },
+    "6": {
+      "x": 20,
+      "y": 2,
+      "w": 4,
+      "h": 3
+    },
+    "7": {
+      "x": 0,
+      "y": 5,
+      "w": 12,
+      "h": 9
+    },
+    "8": {
+      "x": 12,
+      "y": 5,
+      "w": 12,
+      "h": 9
+    },
+    "9": {
+      "x": 0,
+      "y": 14,
+      "w": 24,
+      "h": 1
+    },
+    "10": {
+      "x": 0,
+      "y": 15,
+      "w": 12,
+      "h": 8
+    },
+    "11": {
+      "x": 12,
+      "y": 15,
+      "w": 12,
+      "h": 8
+    },
+    "12": {
+      "x": 0,
+      "y": 23,
+      "w": 12,
+      "h": 7
+    },
+    "13": {
+      "x": 12,
+      "y": 23,
+      "w": 12,
+      "h": 7
+    },
+    "14": {
+      "x": 0,
+      "y": 30,
+      "w": 24,
+      "h": 1
+    },
+    "15": {
+      "x": 0,
+      "y": 31,
+      "w": 8,
+      "h": 6
+    },
+    "16": {
+      "x": 8,
+      "y": 31,
+      "w": 8,
+      "h": 6
+    },
+    "17": {
+      "x": 16,
+      "y": 31,
+      "w": 8,
+      "h": 6
+    }
+  }
+}

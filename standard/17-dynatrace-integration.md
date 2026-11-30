@@ -123,6 +123,17 @@ One lab on a trial tenant: Davis may behave differently after a longer learning 
 | Kubernetes entities | Cluster and workloads via ActiveGate only; cluster ID matches the OTel `k8s.cluster.uid` |
 | Monaco project | 16 SLO / alert / dashboard queries tested against the tenant before deploying |
 
+### OpenPipeline and settings as code: lessons
+
+| Lesson | Rule |
+|---|---|
+| Logs routing (`builtin:openpipeline.logs.routing`) is **one object with one ordered list for the whole tenant** (first match wins) | Monaco templates must keep every existing entry (e.g. routes created by `dtwiz`); add yours in front with a narrow matcher (cluster + namespace) |
+| Business-event processors (`type: bizevent`) take an event type, a provider (constant or from a field: no default value allowed) and the fields to copy | Never copy the body; derive `supplier.call` from payload records |
+| Settings can be validated without creating them | `POST /settings/objects?validateOnly=true` before the first deploy |
+| Dynatrace's Kubernetes enrichment rules (`builtin:kubernetes.generic.metadata.enrichment`) do **not** enrich OTLP data | Set `dt.security_context`, `dt.cost.costcenter`, `dt.cost.product` at the source (collector `k8sattributes` from namespace labels) |
+| The OTel Operator chart regenerates its webhook certificate on every `helm upgrade` (`autoGenerateCert.recreate: true`) | `recreate: false` or cert-manager, or Instrumentation changes fail with `x509: unknown authority` |
+| Reading business events needs `storage:bizevents:read` | The ingest token usually lacks it |
+
 ## Moving from OneAgent to OpenTelemetry (Dynatrace stays the backend)
 
 | Step | Done when |

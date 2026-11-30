@@ -32,6 +32,7 @@ Open-source variants (Prometheus, Grafana) appear in collapsed boxes where usefu
 | | 17 | [Dynatrace platform](standard/17-dynatrace-integration.md) | OneAgent vs OpenTelemetry, ingest rules, cost drivers |
 | | 18 | [Automation and scale](standard/18-automation-and-scale.md) | One template for every microservice; onboarding with Monaco |
 | | 19 | [Cost and cardinality](standard/19-cost-and-cardinality.md) | Why is it expensive, and how to control it? |
+| | 24 | [Payload capture](standard/24-payload-capture.md) | Request/response bodies of every call, PCI masking in process, linked to the trace, supplier business errors |
 | **6 · People & process** | 20 | [Ownership and communication](standard/20-ownership-and-communication.md) | Who is responsible? Incident severity SEV1–4 and actions; how information flows |
 | | 21 | [Incident response and on-call](standard/21-incident-response-and-on-call.md) | Runbooks, postmortems, on-call practice, Wheel of Misfortune |
 | | 22 | [Resilience](standard/22-resilience.md) | RPO/RTO, restore tests, DR drills, chaos engineering, progressive delivery |
@@ -62,6 +63,8 @@ Open-source variants (Prometheus, Grafana) appear in collapsed boxes where usefu
 | [Multi-client endpoint](playbooks/multi-client-endpoint.md) | Service | draft |
 | [DORA from pipelines](playbooks/dora-from-pipelines.md) | Delivery | draft |
 | [Noisy alerts cleanup](playbooks/noisy-alerts-cleanup.md) | Process | draft |
+| [Broken traces](playbooks/broken-traces.md) | Service → Platform | tested |
+| [Brownfield adoption](playbooks/brownfield-adoption.md) | Platform | draft |
 
 ## Roadmap
 
@@ -96,6 +99,7 @@ make check-dashboards  # open-source variant: import dashboards/ into a throwawa
 
 | Version | Date | Change |
 |---|---|---|
+| v0.16 | 2026-11-30 | Lessons from the payload and dashboards phase of the otel-dynatrace-baseline lab: new section 24 (payload capture with PCI masking in process, central platform library, size limits, supplier business errors, CI masking test + leak detector); zero-code business context via baggage and URL patterns (04); framework-log ignore list −86 % (05); supplier, unexpected-entry and leak alerts (11); discovered dashboards, L0 + cascading team → service for 1,000 services (14); OpenPipeline-as-code lessons (17); catalog and central library (18); playbooks for broken traces and brownfield adoption |
 | v0.15 | 2026-11-28 | Lessons from the otel-dynatrace-baseline lab: metric redaction (connection strings in DB pool metrics), delta conversion in agents + stateless round-robin gateways, platform-token auth, histogram percentiles on `_bucket`, ActiveGate-only Kubernetes entities; Monaco templates without placeholder metrics (queue wait via Little's law, broker/resource metric maps, batch success gauge) and collector self-monitoring alerts (`platform/`), tested by breaking the pipeline |
 | v0.14 | 2026-11-20 | 21 incident response and on-call (incident loop, runbooks, postmortems, on-call practice, Wheel of Misfortune); 22 resilience (RPO/RTO, restore tests, DR drills, chaos engineering and game days, progressive delivery with flags and canaries); 23 measuring effectiveness (scorecard, incident fields, toil, cases with lab numbers, personal impact log); data pipeline SLOs in 06; runbook, postmortem and game day templates; charts and incident-loop diagram |
 | v0.13 | 2026-11-20 | Incident severity in 20: tier vs alert severity vs SEV, SEV1–4 criteria, actions per level (notification, ack time, roles, update cadence, client comms, freeze, postmortem), rules, Dynatrace mapping (standardized event severity 1–5, Workflow routing); severity matrix |

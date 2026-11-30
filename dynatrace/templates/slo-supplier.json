@@ -1,0 +1,19 @@
+{
+  "name": "Supplier {{ .supplier }} \u00b7 availability",
+  "description": "Share of {{ .supplier }} calls without 5xx, timeout or business error. Owner: {{ .team }}.",
+  "customSli": {
+    "indicator": "fetch bizevents\n| filter event.type == \"supplier.call\" and supplier.name == \"{{ .supplier }}\"\n| fieldsAdd bad = toLong(http.response.status_code) >= 500 or toLong(http.response.status_code) == 0 or coalesce(toBoolean(supplier.business_error), false)\n| makeTimeseries { total = count(), errors = countIf(bad) }\n| fieldsAdd sli = 100 * (1 - errors[] / total[])"
+  },
+  "criteria": [
+    {
+      "timeframeFrom": "now-28d",
+      "timeframeTo": "now",
+      "target": {{ .target }}
+    }
+  ],
+  "tags": [
+    "supplier:{{ .supplier }}",
+    "team:{{ .team }}",
+    "generated:monaco"
+  ]
+}

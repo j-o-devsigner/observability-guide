@@ -116,6 +116,27 @@ runbook: https://wiki.example/runbooks/checkout
 
 Target ⚠️: a new service is fully observed **the same day** it deploys, with no ticket to the SRE team.
 
+## The catalog: control by namespace, from Git
+
+Tested in the reference lab. One file per namespace and per supplier; `make onboard` (or the pipeline) renders and applies everything:
+
+| Source | Generated | Effect |
+|---|---|---|
+| `catalog/namespaces/<ns>.yaml`: team, product, cost center, security context, languages, `payload` settings | Namespace manifest (labels `team`, `product`, `cost-center`, `security-context`, `dt.owner`; injection annotation) + the namespace's `Instrumentation`, rendered from **one central template** with the namespace's env vars | Not in the catalog = not instrumented; the platform owns SDK version, exporter, delta, captured headers in one place |
+| `catalog/teams.yaml` | Dynatrace ownership teams (`builtin:ownership.teams`) | Workloads labelled `dt.owner: <team>` belong to the team |
+| `catalog/providers/<supplier>.yaml`: host match rules, masking fields, SLO thresholds | Library config (supplier naming, masking profiles) + per-supplier alerts and SLO | New supplier = one file |
+| Fixed rules | Kubernetes enrichment rules, OpenPipeline routing and business events | – |
+
+The agent copies the namespace labels onto every signal (`k8sattributes`, `from: namespace`), so **team, product, cost
+center and security context** are on every span, metric and log without touching a workload.
+
+### The central platform library
+
+Some things need code inside the process (payload capture with PCI masking, [24](24-payload-capture.md)). Deliver them
+as **one platform-owned library**: teams reference the package once (ideally already in the service template); the
+platform activates and configures it with env vars from the catalog. Next step: inject it like the OTel agent, so not
+even the reference is needed.
+
 ## Dashboards as templates, on one side
 
 Keep **one** set of dashboard templates in one repository. Services never copy dashboards.

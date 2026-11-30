@@ -8,3 +8,12 @@ configs:
     config:
       name: Service (L1)
       template: dashboard-service.json
+# L0: every service at a glance, no variable (scales to any number of services)
+  - id: dashboard-overview-l0
+    type:
+      document:
+        kind: dashboard
+        private: false
+    config:
+      name: Overview (L0)
+      template: dashboard-overview.json

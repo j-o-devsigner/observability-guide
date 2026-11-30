@@ -123,6 +123,9 @@ Dynatrace recommends combining masking **at capture** and **at ingest** (two lay
 | Multiline stack traces: emit them **inside** the JSON (`exception.stacktrace`), not as separate lines | Line-based collectors split them otherwise |
 | Persistent queue + checkpoints on the agent | Lab: 0 log lines lost during a 10-min backend outage (83% lost with defaults) |
 | Don't log the collector's own logs through the same pipeline | Feedback loops |
+| **Ignore list** in the agent: drop framework INFO logs that repeat what spans record (.NET `Microsoft.AspNetCore.*`, `System.Net.Http.HttpClient.*`: "Request starting/finished", routing, handlers); keep their WARN/ERROR and all application logs | Reference lab: framework INFO was **88 %** of all lines (12.6k just for `/healthz` in 30 h); 3,704 → 530 lines/min (**−86 %**) at the same traffic |
+| Flatten nested structured fields (.NET JSON console puts them in a `State` object) into attributes | Otherwise `OrderId`, `Product` are not filterable |
+| Raise the collector's line limits if any log carries payloads (chart container parser: **100 KB**, receiver: 1 MiB, both silent cuts) | Supplier responses are larger ([24](24-payload-capture.md)) |
 
 ## Volume, retention and cost
 

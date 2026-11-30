@@ -1,0 +1,62 @@
+{
+  "enabled": true,
+  "title": "Supplier {{ .supplier }} \u00b7 p95 latency above {{ .p95_ms }} ms",
+  "description": "p95 of {{ .supplier }} call duration above {{ .p95_ms }} ms for 5 of 10 minutes. Runbook: {{ .runbook }}",
+  "source": "monaco",
+  "analyzer": {
+    "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+    "input": [
+      {
+        "key": "query",
+        "value": "fetch bizevents, from:-15m\n| filter event.type == \"supplier.call\" and supplier.name == \"{{ .supplier }}\"\n| makeTimeseries p95_ms = percentile(toDouble(duration_ms), 95), interval:1m\n| fields timeframe, interval, p95_ms"
+      },
+      {
+        "key": "threshold",
+        "value": "{{ .p95_ms }}"
+      },
+      {
+        "key": "alertCondition",
+        "value": "ABOVE"
+      },
+      {
+        "key": "violatingSamples",
+        "value": "5"
+      },
+      {
+        "key": "slidingWindow",
+        "value": "10"
+      },
+      {
+        "key": "dealertingSamples",
+        "value": "5"
+      }
+    ]
+  },
+  "executionSettings": {
+    "queryOffset": 2
+  },
+  "eventTemplate": {
+    "properties": [
+      {
+        "key": "event.type",
+        "value": "ERROR_EVENT"
+      },
+      {
+        "key": "event.name",
+        "value": "Supplier {{ .supplier }} is slow"
+      },
+      {
+        "key": "supplier",
+        "value": "{{ .supplier }}"
+      },
+      {
+        "key": "team",
+        "value": "{{ .team }}"
+      },
+      {
+        "key": "runbook",
+        "value": "{{ .runbook }}"
+      }
+    ]
+  }
+}
